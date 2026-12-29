@@ -1,0 +1,708 @@
+{
+  "li_456": {
+    "learned_weights": {
+      "method": "Training-Set CRITIC Objective Weighting (80/20 Train/Test Split, Zero Leakage)",
+      "train_n": 364,
+      "test_n": 92,
+      "random_state": 42,
+      "locked": true,
+      "weights": [
+        {
+          "key": "competition_inverse",
+          "norm_col": "norm_competition_inverse",
+          "label": "避開競品飽和度",
+          "direction": "負向指標（500m 門市越少分數越高）",
+          "weight": 0.2837,
+          "weight_pct": 28.37
+        },
+        {
+          "key": "mrt_access",
+          "norm_col": "norm_mrt_access",
+          "label": "捷運交通可及性",
+          "direction": "正向指標（捷運 IDW 人流加權越高越高）",
+          "weight": 0.2032,
+          "weight_pct": 20.32
+        },
+        {
+          "key": "rent_friendly",
+          "norm_col": "norm_rent_friendly",
+          "label": "租金成本友善度",
+          "direction": "負向指標（估算單坪租金越低越高）",
+          "weight": 0.196,
+          "weight_pct": 19.6
+        },
+        {
+          "key": "pop_demand",
+          "norm_col": "norm_pop_demand",
+          "label": "人口與核心客群",
+          "direction": "正向指標（人口密度與 500m 核心客群）",
+          "weight": 0.1734,
+          "weight_pct": 17.34
+        },
+        {
+          "key": "school_access",
+          "norm_col": "norm_school_access",
+          "label": "學區穩定客源",
+          "direction": "正向指標（500m 學校數與最近距離）",
+          "weight": 0.1437,
+          "weight_pct": 14.37
+        }
+      ],
+      "supervised_ml_demand_weights": {
+        "model": "RandomForest",
+        "train_n": 364,
+        "test_n": 92,
+        "test_r2": 0.6873,
+        "test_rmse": 4.737,
+        "pillars": [
+          {
+            "label": "捷運交通可及性",
+            "weight_pct": 51.97
+          },
+          {
+            "label": "人口與核心客群",
+            "weight_pct": 36.2
+          },
+          {
+            "label": "商業租金與活絡度",
+            "weight_pct": 10.38
+          },
+          {
+            "label": "學區穩定客源",
+            "weight_pct": 1.45
+          }
+        ]
+      }
+    },
+    "top_10": [
+      {
+        "rank": 1,
+        "li_key": "萬華區_凌霄里",
+        "district": "萬華區",
+        "li_name": "凌霄里",
+        "data_split": "train",
+        "score": 68.22,
+        "cvs_count": 0,
+        "cvs_count_500m": 13,
+        "school_count_500m": 3,
+        "est_rent_per_ping": 1984.7,
+        "pop_density": 101027.2,
+        "nearest_mrt_station": "小南門",
+        "market_gap_residual": 3.63,
+        "cluster_label": "成熟高齡社區型"
+      },
+      {
+        "rank": 2,
+        "li_key": "大同區_揚雅里",
+        "district": "大同區",
+        "li_name": "揚雅里",
+        "data_split": "train",
+        "score": 67.54,
+        "cvs_count": 2,
+        "cvs_count_500m": 18,
+        "school_count_500m": 6,
+        "est_rent_per_ping": 1798.4,
+        "pop_density": 59551.2,
+        "nearest_mrt_station": "大橋頭",
+        "market_gap_residual": 2.66,
+        "cluster_label": "成熟高齡社區型"
+      },
+      {
+        "rank": 3,
+        "li_key": "大同區_保安里",
+        "district": "大同區",
+        "li_name": "保安里",
+        "data_split": "train",
+        "score": 67.29,
+        "cvs_count": 4,
+        "cvs_count_500m": 13,
+        "school_count_500m": 5,
+        "est_rent_per_ping": 1512.2,
+        "pop_density": 21953.1,
+        "nearest_mrt_station": "圓山",
+        "market_gap_residual": 1.35,
+        "cluster_label": "均衡成熟住宅型"
+      },
+      {
+        "rank": 4,
+        "li_key": "大同區_蓬萊里",
+        "district": "大同區",
+        "li_name": "蓬萊里",
+        "data_split": "test",
+        "score": 66.29,
+        "cvs_count": 5,
+        "cvs_count_500m": 23,
+        "school_count_500m": 7,
+        "est_rent_per_ping": 1763.8,
+        "pop_density": 32252.7,
+        "nearest_mrt_station": "民權西路",
+        "market_gap_residual": -0.65,
+        "cluster_label": "均衡成熟住宅型"
+      },
+      {
+        "rank": 5,
+        "li_key": "中正區_南門里",
+        "district": "中正區",
+        "li_name": "南門里",
+        "data_split": "train",
+        "score": 66.28,
+        "cvs_count": 3,
+        "cvs_count_500m": 4,
+        "school_count_500m": 5,
+        "est_rent_per_ping": 2259.4,
+        "pop_density": 8019.1,
+        "nearest_mrt_station": "小南門",
+        "market_gap_residual": 8.1,
+        "cluster_label": "高密家庭學區型"
+      },
+      {
+        "rank": 6,
+        "li_key": "萬華區_忠貞里",
+        "district": "萬華區",
+        "li_name": "忠貞里",
+        "data_split": "train",
+        "score": 66.24,
+        "cvs_count": 0,
+        "cvs_count_500m": 16,
+        "school_count_500m": 5,
+        "est_rent_per_ping": 1809.7,
+        "pop_density": 82445.7,
+        "nearest_mrt_station": "龍山寺",
+        "market_gap_residual": 0.76,
+        "cluster_label": "成熟高齡社區型"
+      },
+      {
+        "rank": 7,
+        "li_key": "內湖區_南湖里",
+        "district": "內湖區",
+        "li_name": "南湖里",
+        "data_split": "test",
+        "score": 65.69,
+        "cvs_count": 0,
+        "cvs_count_500m": 3,
+        "school_count_500m": 4,
+        "est_rent_per_ping": 1289.0,
+        "pop_density": 13154.2,
+        "nearest_mrt_station": "東湖",
+        "market_gap_residual": 5.09,
+        "cluster_label": "青壯核心都會型"
+      },
+      {
+        "rank": 8,
+        "li_key": "中正區_龍興里",
+        "district": "中正區",
+        "li_name": "龍興里",
+        "data_split": "train",
+        "score": 65.56,
+        "cvs_count": 2,
+        "cvs_count_500m": 10,
+        "school_count_500m": 3,
+        "est_rent_per_ping": 2096.3,
+        "pop_density": 39287.4,
+        "nearest_mrt_station": "小南門",
+        "market_gap_residual": 3.54,
+        "cluster_label": "高密家庭學區型"
+      },
+      {
+        "rank": 9,
+        "li_key": "大安區_古風里",
+        "district": "大安區",
+        "li_name": "古風里",
+        "data_split": "train",
+        "score": 65.5,
+        "cvs_count": 4,
+        "cvs_count_500m": 12,
+        "school_count_500m": 3,
+        "est_rent_per_ping": 1936.0,
+        "pop_density": 38293.3,
+        "nearest_mrt_station": "台電大樓",
+        "market_gap_residual": 5.6,
+        "cluster_label": "高密家庭學區型"
+      },
+      {
+        "rank": 10,
+        "li_key": "萬華區_壽德里",
+        "district": "萬華區",
+        "li_name": "壽德里",
+        "data_split": "train",
+        "score": 65.4,
+        "cvs_count": 2,
+        "cvs_count_500m": 14,
+        "school_count_500m": 5,
+        "est_rent_per_ping": 1767.2,
+        "pop_density": 52073.3,
+        "nearest_mrt_station": "龍山寺",
+        "market_gap_residual": 3.6,
+        "cluster_label": "均衡成熟住宅型"
+      }
+    ]
+  },
+  "mrt_73": {
+    "presets": {
+      "balanced": {
+        "label": "均衡發展型",
+        "description": "兼顧通勤人流、成長潛力、周邊客群密度與避開過度競爭",
+        "weights": {
+          "ridership": 0.3,
+          "growth": 0.25,
+          "demographics": 0.2,
+          "competition_inverse": 0.25
+        }
+      },
+      "commuter_hub": {
+        "label": "人流樞紐型",
+        "description": "優先鎖定高運量、高轉乘能見度的核心捷運商圈",
+        "weights": {
+          "ridership": 0.5,
+          "growth": 0.15,
+          "demographics": 0.2,
+          "competition_inverse": 0.15
+        }
+      },
+      "blue_ocean": {
+        "label": "藍海避爭型",
+        "description": "大幅避開門市過度密集紅海區，尋找競品相對稀少點位",
+        "weights": {
+          "ridership": 0.2,
+          "growth": 0.2,
+          "demographics": 0.15,
+          "competition_inverse": 0.45
+        }
+      },
+      "growth_potential": {
+        "label": "高成長潛力型",
+        "description": "聚焦人流年增率快速上升的新興開發與科技園區站點",
+        "weights": {
+          "ridership": 0.15,
+          "growth": 0.5,
+          "demographics": 0.15,
+          "competition_inverse": 0.2
+        }
+      }
+    },
+    "top_10_by_preset": {
+      "balanced": [
+        {
+          "rank": 1,
+          "station_name": "南港展覽館",
+          "district": "南港區",
+          "score": 65.86,
+          "cvs_count_500m": 13,
+          "daily_ridership": 68486.4,
+          "avg_growth_rate_pct": 22.11,
+          "market_gap_residual": 10.19
+        },
+        {
+          "rank": 2,
+          "station_name": "南港軟體園區",
+          "district": "南港區",
+          "score": 63.29,
+          "cvs_count_500m": 12,
+          "daily_ridership": 15217.9,
+          "avg_growth_rate_pct": 32.48,
+          "market_gap_residual": -4.61
+        },
+        {
+          "rank": 3,
+          "station_name": "圓山",
+          "district": "大同區",
+          "score": 58.77,
+          "cvs_count_500m": 10,
+          "daily_ridership": 55280.0,
+          "avg_growth_rate_pct": 4.26,
+          "market_gap_residual": 15.08
+        },
+        {
+          "rank": 4,
+          "station_name": "南港",
+          "district": "南港區",
+          "score": 57.12,
+          "cvs_count_500m": 7,
+          "daily_ridership": 50026.2,
+          "avg_growth_rate_pct": 9.39,
+          "market_gap_residual": 11.17
+        },
+        {
+          "rank": 5,
+          "station_name": "市政府",
+          "district": "信義區",
+          "score": 53.39,
+          "cvs_count_500m": 25,
+          "daily_ridership": 124091.9,
+          "avg_growth_rate_pct": 5.23,
+          "market_gap_residual": 8.03
+        },
+        {
+          "rank": 6,
+          "station_name": "國父紀念館",
+          "district": "大安區",
+          "score": 52.22,
+          "cvs_count_500m": 30,
+          "daily_ridership": 55340.0,
+          "avg_growth_rate_pct": 17.66,
+          "market_gap_residual": -1.78
+        },
+        {
+          "rank": 7,
+          "station_name": "象山",
+          "district": "信義區",
+          "score": 50.73,
+          "cvs_count_500m": 8,
+          "daily_ridership": 26349.1,
+          "avg_growth_rate_pct": 5.35,
+          "market_gap_residual": 8.72
+        },
+        {
+          "rank": 8,
+          "station_name": "中正紀念堂",
+          "district": "中正區",
+          "score": 49.74,
+          "cvs_count_500m": 9,
+          "daily_ridership": 54410.8,
+          "avg_growth_rate_pct": 1.81,
+          "market_gap_residual": 19.35
+        },
+        {
+          "rank": 9,
+          "station_name": "北門",
+          "district": "大同區",
+          "score": 49.73,
+          "cvs_count_500m": 25,
+          "daily_ridership": 34023.8,
+          "avg_growth_rate_pct": 6.66,
+          "market_gap_residual": -5.02
+        },
+        {
+          "rank": 10,
+          "station_name": "台北101/世貿",
+          "district": "信義區",
+          "score": 49.44,
+          "cvs_count_500m": 21,
+          "daily_ridership": 67015.6,
+          "avg_growth_rate_pct": 3.21,
+          "market_gap_residual": 7.59
+        }
+      ],
+      "commuter_hub": [
+        {
+          "rank": 1,
+          "station_name": "南港展覽館",
+          "district": "南港區",
+          "score": 64.44,
+          "cvs_count_500m": 13,
+          "daily_ridership": 68486.4,
+          "avg_growth_rate_pct": 22.11,
+          "market_gap_residual": 10.19
+        },
+        {
+          "rank": 2,
+          "station_name": "市政府",
+          "district": "信義區",
+          "score": 62.17,
+          "cvs_count_500m": 25,
+          "daily_ridership": 124091.9,
+          "avg_growth_rate_pct": 5.23,
+          "market_gap_residual": 8.03
+        },
+        {
+          "rank": 3,
+          "station_name": "台北車站",
+          "district": "中正區",
+          "score": 61.22,
+          "cvs_count_500m": 51,
+          "daily_ridership": 300249.6,
+          "avg_growth_rate_pct": 3.52,
+          "market_gap_residual": -10.62
+        },
+        {
+          "rank": 4,
+          "station_name": "圓山",
+          "district": "大同區",
+          "score": 61.04,
+          "cvs_count_500m": 10,
+          "daily_ridership": 55280.0,
+          "avg_growth_rate_pct": 4.26,
+          "market_gap_residual": 15.08
+        },
+        {
+          "rank": 5,
+          "station_name": "中山",
+          "district": "大同區",
+          "score": 57.72,
+          "cvs_count_500m": 47,
+          "daily_ridership": 103546.8,
+          "avg_growth_rate_pct": 4.46,
+          "market_gap_residual": -7.9
+        },
+        {
+          "rank": 6,
+          "station_name": "南港",
+          "district": "南港區",
+          "score": 56.8,
+          "cvs_count_500m": 7,
+          "daily_ridership": 50026.2,
+          "avg_growth_rate_pct": 9.39,
+          "market_gap_residual": 11.17
+        },
+        {
+          "rank": 7,
+          "station_name": "台北101/世貿",
+          "district": "信義區",
+          "score": 55.1,
+          "cvs_count_500m": 21,
+          "daily_ridership": 67015.6,
+          "avg_growth_rate_pct": 3.21,
+          "market_gap_residual": 7.59
+        },
+        {
+          "rank": 8,
+          "station_name": "國父紀念館",
+          "district": "大安區",
+          "score": 54.44,
+          "cvs_count_500m": 30,
+          "daily_ridership": 55340.0,
+          "avg_growth_rate_pct": 17.66,
+          "market_gap_residual": -1.78
+        },
+        {
+          "rank": 9,
+          "station_name": "龍山寺",
+          "district": "萬華區",
+          "score": 53.78,
+          "cvs_count_500m": 33,
+          "daily_ridership": 56570.5,
+          "avg_growth_rate_pct": 2.71,
+          "market_gap_residual": -12.36
+        },
+        {
+          "rank": 10,
+          "station_name": "忠孝新生",
+          "district": "中正區",
+          "score": 53.28,
+          "cvs_count_500m": 21,
+          "daily_ridership": 70673.6,
+          "avg_growth_rate_pct": 4.58,
+          "market_gap_residual": 7.91
+        }
+      ],
+      "blue_ocean": [
+        {
+          "rank": 1,
+          "station_name": "南港展覽館",
+          "district": "南港區",
+          "score": 68.2,
+          "cvs_count_500m": 13,
+          "daily_ridership": 68486.4,
+          "avg_growth_rate_pct": 22.11,
+          "market_gap_residual": 10.19
+        },
+        {
+          "rank": 2,
+          "station_name": "南港軟體園區",
+          "district": "南港區",
+          "score": 68.07,
+          "cvs_count_500m": 12,
+          "daily_ridership": 15217.9,
+          "avg_growth_rate_pct": 32.48,
+          "market_gap_residual": -4.61
+        },
+        {
+          "rank": 3,
+          "station_name": "南港",
+          "district": "南港區",
+          "score": 64.45,
+          "cvs_count_500m": 7,
+          "daily_ridership": 50026.2,
+          "avg_growth_rate_pct": 9.39,
+          "market_gap_residual": 11.17
+        },
+        {
+          "rank": 4,
+          "station_name": "圓山",
+          "district": "大同區",
+          "score": 63.89,
+          "cvs_count_500m": 10,
+          "daily_ridership": 55280.0,
+          "avg_growth_rate_pct": 4.26,
+          "market_gap_residual": 15.08
+        },
+        {
+          "rank": 5,
+          "station_name": "象山",
+          "district": "信義區",
+          "score": 59.38,
+          "cvs_count_500m": 8,
+          "daily_ridership": 26349.1,
+          "avg_growth_rate_pct": 5.35,
+          "market_gap_residual": 8.72
+        },
+        {
+          "rank": 6,
+          "station_name": "動物園",
+          "district": "文山區",
+          "score": 58.4,
+          "cvs_count_500m": 0,
+          "daily_ridership": 12788.6,
+          "avg_growth_rate_pct": -0.68,
+          "market_gap_residual": 9.15
+        },
+        {
+          "rank": 7,
+          "station_name": "松山機場",
+          "district": "松山區",
+          "score": 58.28,
+          "cvs_count_500m": 4,
+          "daily_ridership": 10273.3,
+          "avg_growth_rate_pct": 6.98,
+          "market_gap_residual": 6.35
+        },
+        {
+          "rank": 8,
+          "station_name": "小南門",
+          "district": "中正區",
+          "score": 58.14,
+          "cvs_count_500m": 4,
+          "daily_ridership": 19093.2,
+          "avg_growth_rate_pct": 3.77,
+          "market_gap_residual": 15.97
+        },
+        {
+          "rank": 9,
+          "station_name": "中正紀念堂",
+          "district": "中正區",
+          "score": 57.55,
+          "cvs_count_500m": 9,
+          "daily_ridership": 54410.8,
+          "avg_growth_rate_pct": 1.81,
+          "market_gap_residual": 19.35
+        },
+        {
+          "rank": 10,
+          "station_name": "萬芳醫院",
+          "district": "文山區",
+          "score": 57.26,
+          "cvs_count_500m": 6,
+          "daily_ridership": 22013.0,
+          "avg_growth_rate_pct": 1.96,
+          "market_gap_residual": 5.44
+        }
+      ],
+      "growth_potential": [
+        {
+          "rank": 1,
+          "station_name": "南港軟體園區",
+          "district": "南港區",
+          "score": 77.5,
+          "cvs_count_500m": 12,
+          "daily_ridership": 15217.9,
+          "avg_growth_rate_pct": 32.48,
+          "market_gap_residual": -4.61
+        },
+        {
+          "rank": 2,
+          "station_name": "南港展覽館",
+          "district": "南港區",
+          "score": 67.1,
+          "cvs_count_500m": 13,
+          "daily_ridership": 68486.4,
+          "avg_growth_rate_pct": 22.11,
+          "market_gap_residual": 10.19
+        },
+        {
+          "rank": 3,
+          "station_name": "國父紀念館",
+          "district": "大安區",
+          "score": 52.72,
+          "cvs_count_500m": 30,
+          "daily_ridership": 55340.0,
+          "avg_growth_rate_pct": 17.66,
+          "market_gap_residual": -1.78
+        },
+        {
+          "rank": 4,
+          "station_name": "南港",
+          "district": "南港區",
+          "score": 49.47,
+          "cvs_count_500m": 7,
+          "daily_ridership": 50026.2,
+          "avg_growth_rate_pct": 9.39,
+          "market_gap_residual": 11.17
+        },
+        {
+          "rank": 5,
+          "station_name": "圓山",
+          "district": "大同區",
+          "score": 45.7,
+          "cvs_count_500m": 10,
+          "daily_ridership": 55280.0,
+          "avg_growth_rate_pct": 4.26,
+          "market_gap_residual": 15.08
+        },
+        {
+          "rank": 6,
+          "station_name": "昆陽",
+          "district": "南港區",
+          "score": 42.55,
+          "cvs_count_500m": 11,
+          "daily_ridership": 28029.1,
+          "avg_growth_rate_pct": 7.18,
+          "market_gap_residual": -1.92
+        },
+        {
+          "rank": 7,
+          "station_name": "象山",
+          "district": "信義區",
+          "score": 42.05,
+          "cvs_count_500m": 8,
+          "daily_ridership": 26349.1,
+          "avg_growth_rate_pct": 5.35,
+          "market_gap_residual": 8.72
+        },
+        {
+          "rank": 8,
+          "station_name": "北門",
+          "district": "大同區",
+          "score": 41.64,
+          "cvs_count_500m": 25,
+          "daily_ridership": 34023.8,
+          "avg_growth_rate_pct": 6.66,
+          "market_gap_residual": -5.02
+        },
+        {
+          "rank": 9,
+          "station_name": "松山機場",
+          "district": "松山區",
+          "score": 41.57,
+          "cvs_count_500m": 4,
+          "daily_ridership": 10273.3,
+          "avg_growth_rate_pct": 6.98,
+          "market_gap_residual": 6.35
+        },
+        {
+          "rank": 10,
+          "station_name": "市政府",
+          "district": "信義區",
+          "score": 40.75,
+          "cvs_count_500m": 25,
+          "daily_ridership": 124091.9,
+          "avg_growth_rate_pct": 5.23,
+          "market_gap_residual": 8.03
+        }
+      ]
+    },
+    "rank_stability": {
+      "balanced": {
+        "overlap_with_balanced_top10": 10
+      },
+      "commuter_hub": {
+        "overlap_with_balanced_top10": 6
+      },
+      "blue_ocean": {
+        "overlap_with_balanced_top10": 6
+      },
+      "growth_potential": {
+        "overlap_with_balanced_top10": 8
+      }
+    }
+  }
+}

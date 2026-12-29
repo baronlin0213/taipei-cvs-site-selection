@@ -1,0 +1,234 @@
+{
+  "li_demographics": {
+    "density_rows": 456,
+    "age_raw_rows": 469,
+    "skipped_summary_rows": 13,
+    "joined_rows": 456,
+    "total_population": 2417792,
+    "total_area_km2": 268.5494,
+    "fixed_encoding_glitches": [
+      {
+        "行政區": "萬華區",
+        "from": "糖?里",
+        "to": "糖蔀里"
+      }
+    ],
+    "repeated_li_names_across_districts_count": 2,
+    "repeated_li_names_examples": [
+      "中央里",
+      "新安里"
+    ],
+    "population_exact_match": true
+  },
+  "mrt": {
+    "station_count": 73,
+    "exit_count": 278,
+    "station_match_pct": 100.0,
+    "total_annual_ridership": 1121527334,
+    "avg_daily_ridership_per_station": 42091.5,
+    "top_station_ridership": "台北車站",
+    "top_station_daily": 300249.6,
+    "stations_with_direct_rent": 59,
+    "stations_missing_direct_rent": 14
+  },
+  "cvs_stores": {
+    "raw_rows": 1703,
+    "cleaned_rows": 1700,
+    "dropped_exact_dupes_count": 3,
+    "dropped_exact_dupes": [
+      {
+        "brand": "7-ELEVEN",
+        "行政區": "中山區",
+        "分公司地址": "臺北市中山區北安路六二一巷四十八號一樓",
+        "正規化地址": "臺北市中山區北安路621巷48號",
+        "floor": "1樓",
+        "經度": 121.5464836,
+        "緯度": 25.08283314
+      },
+      {
+        "brand": "全家",
+        "行政區": "松山區",
+        "分公司地址": "臺北市松山區慈祐里八德路四段五九八號一樓",
+        "正規化地址": "臺北市松山區八德路四段598號",
+        "floor": "1樓",
+        "經度": 121.572437,
+        "緯度": 25.04979817
+      },
+      {
+        "brand": "7-ELEVEN",
+        "行政區": null,
+        "分公司地址": "臺北市中山北路七段174號1樓",
+        "正規化地址": "臺北市中山北路七段174號",
+        "floor": "1樓",
+        "經度": 121.5327799,
+        "緯度": 25.12436748
+      }
+    ],
+    "brand_counts": {
+      "7-ELEVEN": 958,
+      "全家": 559,
+      "萊爾富": 174,
+      "富達零售": 9
+    },
+    "district_counts": {
+      "中山區": 247,
+      "大安區": 204,
+      "內湖區": 172,
+      "士林區": 148,
+      "信義區": 141,
+      "松山區": 138,
+      "中正區": 137,
+      "萬華區": 121,
+      "文山區": 116,
+      "北投區": 110,
+      "大同區": 88,
+      "南港區": 78
+    },
+    "missing_district_raw": 34,
+    "district_imputed_count": 33,
+    "district_impute_polygon_count": 33,
+    "district_impute_knn_count": 0,
+    "missing_district_remaining": 0,
+    "has_coord_count": 1700,
+    "missing_coord_count": 0,
+    "unique_coord_points": 1681,
+    "coord_group_size_1_stores": 1662,
+    "coord_group_size_2_stores": 38,
+    "coord_suspect_ge3_stores": 0,
+    "coord_suspect_pct_of_geocoded": 0.0,
+    "outside_taipei_bbox_count": 0,
+    "top_10_coord_clusters": [
+      {
+        "lon": 121.4964958,
+        "lat": 25.02607081,
+        "store_count": 2,
+        "label": "萬華區東園街"
+      },
+      {
+        "lon": 121.5266614,
+        "lat": 25.04895328,
+        "store_count": 2,
+        "label": "中山區長安東路1段"
+      },
+      {
+        "lon": 121.524115,
+        "lat": 25.11365998,
+        "store_count": 2,
+        "label": "北投區榮華三路"
+      },
+      {
+        "lon": 121.5345625,
+        "lat": 25.0264562,
+        "store_count": 2,
+        "label": "大安區大昌街"
+      },
+      {
+        "lon": 121.5336277,
+        "lat": 25.0642508,
+        "store_count": 2,
+        "label": "中山區中北路2段"
+      },
+      {
+        "lon": 121.515823,
+        "lat": 25.04630435,
+        "store_count": 2,
+        "label": "中正區忠孝西路1段"
+      },
+      {
+        "lon": 121.5396,
+        "lat": 25.04240257,
+        "store_count": 2,
+        "label": "大安區忠孝東路三"
+      },
+      {
+        "lon": 121.5230528,
+        "lat": 25.05728556,
+        "store_count": 2,
+        "label": "中山區中山北路二"
+      },
+      {
+        "lon": 121.5212611,
+        "lat": 25.06261788,
+        "store_count": 2,
+        "label": "中山區民權西路"
+      },
+      {
+        "lon": 121.5308451,
+        "lat": 25.01692536,
+        "store_count": 2,
+        "label": "中正區羅斯福路三"
+      }
+    ]
+  },
+  "schools": {
+    "total_schools": 283,
+    "in_taipei_count": 283,
+    "outside_taipei_count": 0,
+    "type_counts": {
+      "國小": 150,
+      "高中職": 68,
+      "國中": 59,
+      "特教學校": 4,
+      "市立大專校院": 2
+    },
+    "district_counts": {
+      "文山區": 40,
+      "士林區": 36,
+      "大安區": 30,
+      "北投區": 29,
+      "內湖區": 24,
+      "中山區": 22,
+      "中正區": 20,
+      "大同區": 20,
+      "信義區": 18,
+      "萬華區": 17,
+      "松山區": 15,
+      "南港區": 12
+    },
+    "match_status_counts": {
+      "地址成功": 282,
+      "校名成功": 1
+    },
+    "match_score_min": 83.16,
+    "match_score_median": 100.0,
+    "note": "含國小、國中、高中職、特教學校與市立大專校院（不含公私立一般大學）。"
+  },
+  "commercial_rent": {
+    "raw_rows": 273,
+    "valid_in_taipei": 272,
+    "unique_valid_coords": 201,
+    "outlier_count": 1,
+    "outliers": [
+      {
+        "district": "中山區",
+        "normalized_address": "臺北市中山區新生北路一段98之3號",
+        "lon": 121.4184079,
+        "lat": 24.9855987,
+        "rent_per_sqm": 362.0,
+        "rent_per_ping": 1196.7,
+        "reason": "座標落於臺北市界外（疑為地理編碼異常值，已自空間推估排除）"
+      }
+    ],
+    "district_counts": {
+      "中山區": 61,
+      "中正區": 17,
+      "信義區": 23,
+      "內湖區": 41,
+      "北投區": 7,
+      "南港區": 0,
+      "士林區": 16,
+      "大同區": 10,
+      "大安區": 61,
+      "文山區": 6,
+      "松山區": 22,
+      "萬華區": 8
+    },
+    "zero_sample_districts": [
+      "南港區"
+    ],
+    "rent_per_ping_median": 2325.7,
+    "rent_per_ping_mean": 2774.6,
+    "rent_per_ping_min": 522.3,
+    "rent_per_ping_max": 13530.6
+  }
+}

@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台北市便利商店選址決策系統｜456 里空間分析與 ML 儀表板</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet 1.9.4 -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <!-- App Styles -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Loading Overlay -->
+  <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite">
+    <div class="loading-card">
+      <div class="spinner" aria-hidden="true"></div>
+      <h2 id="loading-title">正在載入台北市 456 里空間與模型資料…</h2>
+      <p id="loading-desc">包含里界多邊形、73 座捷運站、1,700 筆精準門市、283 所學校、272 筆店面租金與 6 模型評估結果</p>
+      <div id="loading-error" class="loading-error hidden"></div>
+    </div>
+  </div>
+
+  <!-- Top Navigation & Global KPI Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-block">
+        <div class="brand-badge" aria-hidden="true">CVS</div>
+        <div>
+          <h1 class="brand-title">台北市便利商店選址決策系統</h1>
+          <p class="brand-subtitle">資料科學與機器學習專題 · 456 里空間分析 / 訓練集鎖定權重 / ML &amp; MAUP 評估</p>
+        </div>
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="主要功能頁籤">
+        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="map" id="tab-btn-map">
+          選址地圖與綜合評分
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="ml" id="tab-btn-ml">
+          機器學習儀表板
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="cluster" id="tab-btn-cluster">
+          456 里客群分群
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="eda" id="tab-btn-eda">
+          資料品質與 EDA
+        </button>
+      </nav>
+
+      <div class="global-kpis" aria-label="關鍵指標摘要">
+        <div class="kpi-pill">
+          <span class="kpi-pill-label">涵蓋里別</span>
+          <span class="kpi-pill-val tabular" id="kpi-lis">456 里</span>
+        </div>
+        <div class="kpi-pill kpi-pill-indigo">
+          <span class="kpi-pill-label">主模型 CV R²</span>
+          <span class="kpi-pill-val tabular" id="kpi-best-r2">--</span>
+        </div>
+        <div class="kpi-pill kpi-pill-teal">
+          <span class="kpi-pill-label">當前首選里別</span>
+          <span class="kpi-pill-val" id="kpi-top-li">--</span>
+        </div>
+        <div class="kpi-pill kpi-pill-emerald">
+          <span class="kpi-pill-label">門市精準定位</span>
+          <span class="kpi-pill-val tabular" id="kpi-geo-quality">--</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- TAB 1: Interactive Map & MCDA Workbench -->
+    <section id="panel-map" class="tab-panel active" role="tabpanel" aria-labelledby="tab-btn-map">
+      <div class="map-workbench">
+        <!-- Left Controls Sidebar -->
+        <aside class="panel-card controls-rail">
+          <div class="card-section">
+            <label class="field-label" for="map-color-mode">地圖著色指標</label>
+            <select id="map-color-mode" class="select-input">
+              <option value="mcda">模型綜合選址評分 (0–100，訓練集鎖定)</option>
+              <option value="gap">ML 市場缺口殘差 (預測 − 實際)</option>
+              <option value="rent">估算商業店面租金 (元 / 坪)</option>
+              <option value="schools">500m 各級學校數</option>
+              <option value="cluster">K-Means 客群分群 (k=4)</option>
+              <option value="cvs_density">500m 步行範圍競品門市數</option>
+              <option value="pop_density">里人口密度 (人 / km²)</option>
+            </select>
+          </div>
+
+          <div class="card-section">
+            <div class="section-head">
+              <h3 class="section-title">訓練集自動學得權重</h3>
+              <span class="lock-badge">🔒 已鎖定</span>
+            </div>
+            <p class="helper-text" style="margin-top:0;margin-bottom:10px">
+              依 <strong>80/20 訓練/測試切分</strong>（n=364 / n=92），僅使用訓練集以 <strong>CRITIC 客觀賦權法</strong> 計算並固定，避免人為主觀調參與資料洩漏。
+            </p>
+            <div id="locked-weights-list" class="locked-weight-list"></div>
+            <div id="ml-demand-weights-box" class="ml-weight-summary"></div>
+          </div>
+
+          <div class="card-section">
+            <h3 class="section-title">條件篩選與搜尋</h3>
+            <div class="filter-stack">
+              <div>
+                <label class="field-label" for="filter-district">行政區</label>
+                <select id="filter-district" class="select-input">
+                  <option value="ALL">全部 12 行政區</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="filter-cluster">K-Means 客群分群</label>
+                <select id="filter-cluster" class="select-input">
+                  <option value="ALL">全部 4 類客群</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="search-li">搜尋里名 / 行政區 / 最近捷運站</label>
+                <input id="search-li" type="text" class="text-input" placeholder="例如：復源里、中山區、南港" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card-section">
+            <h3 class="section-title">疊加圖層</h3>
+            <div class="toggle-list">
+              <label class="checkbox-row">
+                <input type="checkbox" id="toggle-mrt" checked />
+                <span>顯示 73 座捷運站點（大小=運量、色階=年增率）</span>
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" id="toggle-cvs" />
+                <span>顯示精準超商門市座標（依品牌著色）</span>
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" id="toggle-schools" />
+                <span>顯示 283 所各級學校座標（依學制著色）</span>
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" id="toggle-rent" />
+                <span>顯示 272 筆商業店面租金實價點位</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="card-section card-section-last">
+            <button type="button" id="btn-export-csv" class="btn-primary full-width">
+              匯出目前篩選結果 CSV
+            </button>
+          </div>
+        </aside>
+
+        <!-- Center Interactive Map -->
+        <div class="panel-card map-stage-card">
+          <div id="leaflet-map" class="leaflet-map" aria-label="台北市 456 里選址熱力圖"></div>
+
+          <div class="map-floating-top">
+            <div id="map-count-badge" class="floating-pill tabular">顯示 456 / 456 里</div>
+            <button type="button" id="btn-fit-taipei" class="floating-btn">回到台北市全區</button>
+          </div>
+
+          <div id="map-legend" class="map-legend"></div>
+
+          <div class="map-footnote">
+            ※ 地圖底圖：內政部國土測繪中心臺灣通用電子地圖（右上角可切換彩色/OSM底圖）；456 里界線：臺北市政府民政局。新版超商座標已達 100% 精準門牌定位（0% 路中心重疊）；各里店面租金採鄰近 5 筆實價樣本 IDW 推估（南港區暫無本地樣本）。
+          </div>
+        </div>
+
+        <!-- Right Inspector & Live Top 15 -->
+        <aside class="inspector-rail">
+          <div class="panel-card inspector-card">
+            <div class="inspector-head">
+              <div>
+                <h2 id="selected-li-header" class="inspector-title">請點選地圖任一里別</h2>
+                <p id="selected-li-subtitle" class="inspector-subtitle">預設自動選取當前 MCDA 排名第 1 的里別</p>
+              </div>
+              <div class="score-box">
+                <div id="selected-li-score" class="score-val tabular">--</div>
+                <div id="selected-li-rank" class="score-rank tabular">排名 --</div>
+              </div>
+            </div>
+
+            <div id="selected-li-quality-badge" class="quality-note hidden"></div>
+
+            <div id="selected-li-metrics" class="mini-metrics-grid"></div>
+
+            <div class="radar-wrap">
+              <div class="radar-title">五大選址準則分數 (0–100，訓練集標準化)</div>
+              <div class="chart-box chart-box-radar">
+                <canvas id="selected-li-radar"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card top15-card">
+            <div class="section-head">
+              <h3 class="section-title">篩選結果 Top 15 選址清單</h3>
+              <span class="muted-xs">點列可飛至該里</span>
+            </div>
+            <div class="table-scroll table-scroll-compact">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th class="col-rank">#</th>
+                    <th>里別</th>
+                    <th class="num">分數</th>
+                    <th class="num">缺口</th>
+                    <th class="num">500m店</th>
+                  </tr>
+                </thead>
+                <tbody id="live-top15-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: ML Benchmark & MAUP Ablation Dashboard -->
+    <section id="panel-ml" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-ml">
+      <div class="section-toolbar panel-card">
+        <div>
+          <h2 class="page-heading">機器學習模型基準評估與 MAUP 空間尺度消融實驗</h2>
+          <p class="page-desc">使用 5-Fold 交叉驗證比較 6 種回歸模型，驗證以「500m 步行生活圈」取代「單一里多邊形」預測門市數對解決可變面積單元問題（MAUP）的效益。</p>
+        </div>
+        <div id="ml-dataset-toggle" class="segmented-control" role="group" aria-label="切換模型資料集">
+          <button type="button" class="seg-btn active" data-dataset="li_catchment_500m">456 里主模型</button>
+          <button type="button" class="seg-btn" data-dataset="mrt_catchment_500m">73 捷運站輔模型</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid-4">
+        <div class="panel-card stat-card">
+          <div class="stat-label">最佳模型</div>
+          <div class="stat-value stat-indigo" id="ml-kpi-best-model">--</div>
+          <div class="stat-sub" id="ml-kpi-best-sub">5-Fold Cross Validation</div>
+        </div>
+        <div class="panel-card stat-card">
+          <div class="stat-label">最佳 CV R²</div>
+          <div class="stat-value tabular" id="ml-kpi-cv-r2">--</div>
+          <div class="stat-sub" id="ml-kpi-cv-r2-sub">平均值 ± 標準差</div>
+        </div>
+        <div class="panel-card stat-card">
+          <div class="stat-label">CV RMSE / MAE</div>
+          <div class="stat-value tabular" id="ml-kpi-rmse-mae">--</div>
+          <div class="stat-sub" id="ml-kpi-mape-sub">OOF MAPE: --</div>
+        </div>
+        <div class="panel-card stat-card">
+          <div class="stat-label">MAUP 改善幅度</div>
+          <div class="stat-value stat-emerald tabular" id="ml-kpi-maup-gain">--</div>
+          <div class="stat-sub">500m 生活圈 vs 單一里內門市數</div>
+        </div>
+      </div>
+
+      <div class="charts-grid-2">
+        <div class="panel-card chart-card">
+          <div class="chart-card-head">
+            <div>
+              <h3 class="chart-title">6 種回歸模型 5-Fold CV 表現</h3>
+              <p class="chart-sub" id="ml-models-sub">比較跨模型穩定度與誤差水準</p>
+            </div>
+            <div id="ml-metric-toggle" class="mini-segmented" role="group" aria-label="切換評估指標">
+              <button type="button" class="mini-seg-btn active" data-metric="r2">R²</button>
+              <button type="button" class="mini-seg-btn" data-metric="rmse">RMSE</button>
+              <button type="button" class="mini-seg-btn" data-metric="mae">MAE</button>
+              <button type="button" class="mini-seg-btn" data-metric="mape">MAPE%</button>
+            </div>
+          </div>
+          <div class="chart-box chart-box-lg">
+            <canvas id="chart-ml-models"></canvas>
+          </div>
+        </div>
+
+        <div class="panel-card chart-card">
+          <div class="chart-card-head">
+            <div>
+              <h3 class="chart-title">MAUP 空間尺度消融實驗（CV R²）</h3>
+              <p class="chart-sub">固定 456 里與相同特徵集，僅更換目標變數空間範圍</p>
+            </div>
+            <span class="badge badge-emerald">約提升 2.7 倍</span>
+          </div>
+          <div class="chart-box chart-box-lg">
+            <canvas id="chart-maup-ablation"></canvas>
+          </div>
+        </div>
+
+        <div class="panel-card chart-card">
+          <div class="chart-card-head">
+            <div>
+              <h3 class="chart-title">排列特徵重要性 (Permutation Importance)</h3>
+              <p class="chart-sub" id="fi-subtitle">以最佳模型的 RMSE 增幅衡量特徵貢獻</p>
+            </div>
+          </div>
+          <div class="chart-box chart-box-lg">
+            <canvas id="chart-feature-importance"></canvas>
+          </div>
+        </div>
+
+        <div class="panel-card chart-card">
+          <div class="chart-card-head">
+            <div>
+              <h3 class="chart-title">OOF 預測值 vs 實際門市數</h3>
+              <p class="chart-sub">虛線為理想預測線 (y=x)；綠點具正向市場缺口，紅點偏向飽和（可點選跳轉地圖）</p>
+            </div>
+          </div>
+          <div class="chart-box chart-box-lg">
+            <canvas id="chart-pred-actual"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-card table-card">
+        <div class="chart-card-head">
+          <h3 class="chart-title">完整 6 模型交叉驗證與 OOF 指標表</h3>
+          <span id="ml-table-dataset-badge" class="badge badge-indigo">456 里主模型</span>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>模型名稱</th>
+                <th class="num">CV R² (mean ± std)</th>
+                <th class="num">CV RMSE</th>
+                <th class="num">CV MAE</th>
+                <th class="num">OOF R²</th>
+                <th class="num">OOF RMSE</th>
+                <th class="num">OOF MAE</th>
+                <th class="num">OOF MAPE (%)</th>
+              </tr>
+            </thead>
+            <tbody id="ml-metrics-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="dual-tables-grid">
+        <div class="panel-card table-card">
+          <div class="chart-card-head">
+            <div>
+              <h3 class="chart-title text-emerald">Top 15 市場缺口（低於模型預期）</h3>
+              <p class="chart-sub">殘差 = OOF 預測門市數 − 實際 500m 門市數</p>
+            </div>
+            <span class="badge badge-emerald">潛力藍海</span>
+          </div>
+          <div class="table-scroll table-scroll-md">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="col-rank">#</th>
+                  <th id="gap-col-name">里別</th>
+                  <th class="num">實際</th>
+                  <th class="num">預測</th>
+                  <th class="num">殘差</th>
+                  <th class="col-action">定位</th>
+                </tr>
+              </thead>
+              <tbody id="table-gap-top15-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-card table-card">
+          <div class="chart-card-head">
+            <div>
+              <h3 class="chart-title text-coral">Top 10 競品過度飽和（高於模型預期）</h3>
+              <p class="chart-sub">負殘差代表實際供給明顯超過人口與捷運條件預期</p>
+            </div>
+            <span class="badge badge-coral">紅海警戒</span>
+          </div>
+          <div class="table-scroll table-scroll-md">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="col-rank">#</th>
+                  <th id="sat-col-name">里別</th>
+                  <th class="num">實際</th>
+                  <th class="num">預測</th>
+                  <th class="num">殘差</th>
+                  <th class="col-action">定位</th>
+                </tr>
+              </thead>
+              <tbody id="table-saturated-top10-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: K-Means 456-Li Clustering -->
+    <section id="panel-cluster" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-cluster">
+      <div class="section-toolbar panel-card">
+        <div>
+          <h2 class="page-heading">456 里 K-Means 客群分群與畫像分析</h2>
+          <p class="page-desc">依據人口密度、核心消費比（15–64 歲）、青壯年比（20–39 歲）、高齡比（65+）與平均年齡等結構指標分群（k=4），點選卡片可跨圖表與表格連動篩選。</p>
+        </div>
+        <div class="toolbar-actions">
+          <span id="cluster-active-badge" class="badge badge-teal">目前顯示：全部 4 群</span>
+          <button type="button" id="btn-cluster-show-all" class="btn-outline">顯示全部客群</button>
+        </div>
+      </div>
+
+      <div id="cluster-persona-cards" class="persona-grid"></div>
+
+      <div class="charts-grid-2">
+        <div class="panel-card chart-card">
+          <div class="chart-card-head">
+            <div>
+              <h3 class="chart-title">PCA 二維降維客群分佈 (456 里)</h3>
+              <p class="chart-sub" id="pca-variance-note">前兩主成分解釋變異比例：--</p>
+            </div>
+            <span class="muted-xs">點選資料點查看地圖</span>
+          </div>
+          <div class="chart-box chart-box-lg">
+            <canvas id="chart-cluster-pca"></canvas>
+          </div>
+        </div>
+
+        <div class="panel-card chart-card">
+          <div class="chart-card-head">
+            <div>
+              <h3 class="chart-title" id="cluster-secondary-title">K 值評估曲線 (Elbow &amp; Silhouette)</h3>
+              <p class="chart-sub" id="cluster-secondary-sub">綜合考量商業可解釋性與輪廓係數，選定 k=4</p>
+            </div>
+            <div id="cluster-right-toggle" class="mini-segmented" role="group" aria-label="切換分群圖表">
+              <button type="button" class="mini-seg-btn active" data-mode="ksweep">K 值掃描</button>
+              <button type="button" class="mini-seg-btn" data-mode="profile">結構對比</button>
+            </div>
+          </div>
+          <div class="chart-box chart-box-lg">
+            <canvas id="chart-cluster-secondary"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-card table-card">
+        <div class="chart-card-head">
+          <div>
+            <h3 class="chart-title">456 里客群明細表</h3>
+            <p class="chart-sub" id="cluster-count-note">共 456 筆里別資料</p>
+          </div>
+          <div class="table-filters">
+            <select id="cluster-filter-select" class="select-input select-sm">
+              <option value="ALL">全部客群</option>
+            </select>
+            <input id="cluster-search" type="text" class="text-input text-sm" placeholder="搜尋里名或行政區…" />
+          </div>
+        </div>
+        <div class="table-scroll table-scroll-lg">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>里別</th>
+                <th>客群類型</th>
+                <th class="num">總人口</th>
+                <th class="num">人口密度</th>
+                <th class="num">15–64 歲比</th>
+                <th class="num">20–39 歲比</th>
+                <th class="num">65+ 歲比</th>
+                <th class="num">平均年齡</th>
+                <th class="col-action">地圖</th>
+              </tr>
+            </thead>
+            <tbody id="cluster-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: Data Quality Audit & EDA -->
+    <section id="panel-eda" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-eda">
+      <div class="section-toolbar panel-card">
+        <div>
+          <h2 class="page-heading">資料品質稽核與探索性分析 (EDA)</h2>
+          <p class="page-desc">檢視超商門牌地理編碼升級成果（0% 路中心重疊）、12 行政區商業店面租金分佈、品牌結構、各級學校涵蓋範圍與資料治理紀錄。</p>
+        </div>
+      </div>
+
+      <div class="kpi-grid-4">
+        <div class="panel-card stat-card">
+          <div class="stat-label">清理後門市總數</div>
+          <div class="stat-value tabular" id="eda-kpi-total-stores">--</div>
+          <div class="stat-sub" id="eda-kpi-total-sub">--</div>
+        </div>
+        <div class="panel-card stat-card">
+          <div class="stat-label">門市精準定位率</div>
+          <div class="stat-value stat-emerald tabular" id="eda-kpi-geo-precision">--</div>
+          <div class="stat-sub" id="eda-kpi-geo-sub">--</div>
+        </div>
+        <div class="panel-card stat-card">
+          <div class="stat-label">台北市各級學校</div>
+          <div class="stat-value stat-indigo tabular" id="eda-kpi-schools">--</div>
+          <div class="stat-sub" id="eda-kpi-schools-sub">--</div>
+        </div>
+        <div class="panel-card stat-card">
+          <div class="stat-label">店面中位數租金</div>
+          <div class="stat-value stat-amber tabular" id="eda-kpi-rent-median">--</div>
+          <div class="stat-sub" id="eda-kpi-rent-sub">--</div>
+        </div>
+      </div>
+
+      <div class="charts-grid-2">
+        <div class="panel-card chart-card">
+          <div class="chart-card-head">
+            <div>
+              <h3 class="chart-title">超商地理編碼品質升級（舊版 vs 新版）</h3>
+              <p class="chart-sub">疑為路段中心重疊由 69.3% 歸零至 0.0%，缺座標由 113 筆降為 0 筆</p>
+            </div>
+            <span class="badge badge-emerald">品質大升級</span>
+          </div>
+          <div class="chart-box chart-box-lg">
+            <canvas id="chart-eda-geocoding"></canvas>
+          </div>
+        </div>
+
+        <div class="panel-card chart-card">
+          <div class="chart-card-head">
+            <div>
+              <h3 class="chart-title">12 行政區商業店面中位數租金 (元 / 坪)</h3>
+              <p class="chart-sub">114Q4–115Q3 市內 272 筆有效實價樣本（已排除 1 筆市界外異常點）</p>
+            </div>
+            <span class="badge badge-amber">南港區 n=0</span>
+          </div>
+          <div class="chart-box chart-box-lg">
+            <canvas id="chart-eda-district-rent"></canvas>
+          </div>
+        </div>
+
+        <div class="panel-card chart-card">
+          <div class="chart-card-head">
+            <div>
+              <h3 class="chart-title">12 行政區超商品牌分佈</h3>
+              <p class="chart-sub">清理與 5-NN 補值後之 1,701 家門市品牌結構</p>
+            </div>
+          </div>
+          <div class="chart-box chart-box-lg">
+            <canvas id="chart-eda-district-brands"></canvas>
+          </div>
+        </div>
+
+        <div class="panel-card chart-card">
+          <div class="chart-card-head">
+            <div>
+              <h3 class="chart-title" id="eda-mrt-title">Top 10 台北捷運站（日均進出人次）</h3>
+              <p class="chart-sub">涵蓋 73 座台北市境內捷運車站與 278 處出入口</p>
+            </div>
+            <div id="eda-mrt-toggle" class="mini-segmented" role="group" aria-label="切換捷運排行指標">
+              <button type="button" class="mini-seg-btn active" data-mode="ridership">日均運量</button>
+              <button type="button" class="mini-seg-btn" data-mode="growth">年增率%</button>
+            </div>
+          </div>
+          <div class="chart-box chart-box-lg">
+            <canvas id="chart-eda-mrt-top10"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div id="eda-governance-card" class="panel-card governance-card"></div>
+    </section>
+  </main>
+
+  <!-- Libraries -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+  <!-- Application Modules -->
+  <script src="js/mcda.js"></script>
+  <script src="js/mapView.js"></script>
+  <script src="js/chartsView.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

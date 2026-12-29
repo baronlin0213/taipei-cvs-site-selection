@@ -1,0 +1,19 @@
+{
+  "li_polygon_mode_active": true,
+  "li_polygon_file": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\taipei-cvs-site-selection\\data\\raw\\taipei_li\\G97_A_CAVLGE_P.shp",
+  "mrt_stations_processed": 73,
+  "li_demographics_count": 456,
+  "schools_count": 283,
+  "valid_rent_count": 272,
+  "unmatched_cvs_outliers": [],
+  "unmatched_rent_outliers": [
+    {
+      "district": "中山區",
+      "normalized_address": "臺北市中山區新生北路一段98之3號",
+      "lon": 121.4184079,
+      "lat": 24.9855987,
+      "rent_per_ping": 1196.7,
+      "reason": "座標落於臺北市界外（疑為地理編碼異常值，已自空間推估排除）"
+    }
+  ]
+}

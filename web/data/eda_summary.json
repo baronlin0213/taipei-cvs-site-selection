@@ -1,0 +1,430 @@
+{
+  "district_brands": [
+    {
+      "district": "中山區",
+      "total": 247,
+      "7-ELEVEN": 134,
+      "全家": 95,
+      "萊爾富": 18,
+      "富達零售": 0
+    },
+    {
+      "district": "大安區",
+      "total": 204,
+      "7-ELEVEN": 125,
+      "全家": 68,
+      "萊爾富": 11,
+      "富達零售": 0
+    },
+    {
+      "district": "內湖區",
+      "total": 172,
+      "7-ELEVEN": 105,
+      "全家": 47,
+      "萊爾富": 19,
+      "富達零售": 1
+    },
+    {
+      "district": "士林區",
+      "total": 148,
+      "7-ELEVEN": 87,
+      "全家": 41,
+      "萊爾富": 18,
+      "富達零售": 2
+    },
+    {
+      "district": "信義區",
+      "total": 141,
+      "7-ELEVEN": 83,
+      "全家": 41,
+      "萊爾富": 14,
+      "富達零售": 3
+    },
+    {
+      "district": "松山區",
+      "total": 138,
+      "7-ELEVEN": 71,
+      "全家": 50,
+      "萊爾富": 17,
+      "富達零售": 0
+    },
+    {
+      "district": "中正區",
+      "total": 137,
+      "7-ELEVEN": 79,
+      "全家": 49,
+      "萊爾富": 9,
+      "富達零售": 0
+    },
+    {
+      "district": "萬華區",
+      "total": 121,
+      "7-ELEVEN": 62,
+      "全家": 41,
+      "萊爾富": 17,
+      "富達零售": 1
+    },
+    {
+      "district": "文山區",
+      "total": 116,
+      "7-ELEVEN": 60,
+      "全家": 45,
+      "萊爾富": 11,
+      "富達零售": 0
+    },
+    {
+      "district": "北投區",
+      "total": 110,
+      "7-ELEVEN": 63,
+      "全家": 30,
+      "萊爾富": 15,
+      "富達零售": 2
+    },
+    {
+      "district": "大同區",
+      "total": 88,
+      "7-ELEVEN": 48,
+      "全家": 28,
+      "萊爾富": 12,
+      "富達零售": 0
+    },
+    {
+      "district": "南港區",
+      "total": 78,
+      "7-ELEVEN": 41,
+      "全家": 24,
+      "萊爾富": 13,
+      "富達零售": 0
+    }
+  ],
+  "pop_density_median": 26425.9,
+  "pop_density_mean": 26556.9,
+  "pop_density_max": 101027.2,
+  "top_15_core_pop_lis": [
+    {
+      "li_key": "北投區_奇岩里",
+      "district": "北投區",
+      "li_name": "奇岩里",
+      "core_15_64": 7152,
+      "population": 11026,
+      "pop_density": 6446.9
+    },
+    {
+      "li_key": "中正區_南福里",
+      "district": "中正區",
+      "li_name": "南福里",
+      "core_15_64": 6899,
+      "population": 11378,
+      "pop_density": 47335.0
+    },
+    {
+      "li_key": "內湖區_五分里",
+      "district": "內湖區",
+      "li_name": "五分里",
+      "core_15_64": 6887,
+      "population": 10456,
+      "pop_density": 33577.6
+    },
+    {
+      "li_key": "內湖區_寶湖里",
+      "district": "內湖區",
+      "li_name": "寶湖里",
+      "core_15_64": 6746,
+      "population": 10025,
+      "pop_density": 9212.7
+    },
+    {
+      "li_key": "松山區_龍田里",
+      "district": "松山區",
+      "li_name": "龍田里",
+      "core_15_64": 6552,
+      "population": 10615,
+      "pop_density": 46681.0
+    },
+    {
+      "li_key": "文山區_木新里",
+      "district": "文山區",
+      "li_name": "木新里",
+      "core_15_64": 6545,
+      "population": 9783,
+      "pop_density": 30746.5
+    },
+    {
+      "li_key": "北投區_關渡里",
+      "district": "北投區",
+      "li_name": "關渡里",
+      "core_15_64": 6536,
+      "population": 9938,
+      "pop_density": 6060.4
+    },
+    {
+      "li_key": "內湖區_金湖里",
+      "district": "內湖區",
+      "li_name": "金湖里",
+      "core_15_64": 6485,
+      "population": 9701,
+      "pop_density": 11112.8
+    },
+    {
+      "li_key": "信義區_安康里",
+      "district": "信義區",
+      "li_name": "安康里",
+      "core_15_64": 6386,
+      "population": 10478,
+      "pop_density": 20921.6
+    },
+    {
+      "li_key": "文山區_木柵里",
+      "district": "文山區",
+      "li_name": "木柵里",
+      "core_15_64": 6335,
+      "population": 9628,
+      "pop_density": 17167.3
+    },
+    {
+      "li_key": "內湖區_週美里",
+      "district": "內湖區",
+      "li_name": "週美里",
+      "core_15_64": 6318,
+      "population": 9529,
+      "pop_density": 17466.8
+    },
+    {
+      "li_key": "內湖區_西康里",
+      "district": "內湖區",
+      "li_name": "西康里",
+      "core_15_64": 6035,
+      "population": 9381,
+      "pop_density": 8284.2
+    },
+    {
+      "li_key": "文山區_華興里",
+      "district": "文山區",
+      "li_name": "華興里",
+      "core_15_64": 5936,
+      "population": 8946,
+      "pop_density": 14333.7
+    },
+    {
+      "li_key": "南港區_舊莊里",
+      "district": "南港區",
+      "li_name": "舊莊里",
+      "core_15_64": 5901,
+      "population": 8508,
+      "pop_density": 1594.5
+    },
+    {
+      "li_key": "北投區_立農里",
+      "district": "北投區",
+      "li_name": "立農里",
+      "core_15_64": 5871,
+      "population": 9243,
+      "pop_density": 28906.8
+    }
+  ],
+  "top_10_ridership_stations": [
+    {
+      "station_name": "台北車站",
+      "daily_ridership": 300249.6,
+      "avg_growth_rate_pct": 3.52
+    },
+    {
+      "station_name": "西門",
+      "daily_ridership": 137247.2,
+      "avg_growth_rate_pct": 1.11
+    },
+    {
+      "station_name": "市政府",
+      "daily_ridership": 124091.9,
+      "avg_growth_rate_pct": 5.23
+    },
+    {
+      "station_name": "中山",
+      "daily_ridership": 103546.8,
+      "avg_growth_rate_pct": 4.46
+    },
+    {
+      "station_name": "忠孝復興",
+      "daily_ridership": 89352.4,
+      "avg_growth_rate_pct": 1.83
+    },
+    {
+      "station_name": "南京復興",
+      "daily_ridership": 80298.5,
+      "avg_growth_rate_pct": 3.14
+    },
+    {
+      "station_name": "松江南京",
+      "daily_ridership": 71662.1,
+      "avg_growth_rate_pct": 5.3
+    },
+    {
+      "station_name": "忠孝新生",
+      "daily_ridership": 70673.6,
+      "avg_growth_rate_pct": 4.58
+    },
+    {
+      "station_name": "南港展覽館",
+      "daily_ridership": 68486.4,
+      "avg_growth_rate_pct": 22.11
+    },
+    {
+      "station_name": "台北101/世貿",
+      "daily_ridership": 67015.6,
+      "avg_growth_rate_pct": 3.21
+    }
+  ],
+  "top_10_growth_stations": [
+    {
+      "station_name": "南港軟體園區",
+      "daily_ridership": 15217.9,
+      "avg_growth_rate_pct": 32.48
+    },
+    {
+      "station_name": "南港展覽館",
+      "daily_ridership": 68486.4,
+      "avg_growth_rate_pct": 22.11
+    },
+    {
+      "station_name": "國父紀念館",
+      "daily_ridership": 55340.0,
+      "avg_growth_rate_pct": 17.66
+    },
+    {
+      "station_name": "南港",
+      "daily_ridership": 50026.2,
+      "avg_growth_rate_pct": 9.39
+    },
+    {
+      "station_name": "昆陽",
+      "daily_ridership": 28029.1,
+      "avg_growth_rate_pct": 7.18
+    },
+    {
+      "station_name": "松山機場",
+      "daily_ridership": 10273.3,
+      "avg_growth_rate_pct": 6.98
+    },
+    {
+      "station_name": "北門",
+      "daily_ridership": 34023.8,
+      "avg_growth_rate_pct": 6.66
+    },
+    {
+      "station_name": "東門",
+      "daily_ridership": 52187.9,
+      "avg_growth_rate_pct": 5.71
+    },
+    {
+      "station_name": "民權西路",
+      "daily_ridership": 46177.1,
+      "avg_growth_rate_pct": 5.6
+    },
+    {
+      "station_name": "象山",
+      "daily_ridership": 26349.1,
+      "avg_growth_rate_pct": 5.35
+    }
+  ],
+  "mrt_ridership_vs_cvs500m_pearson_r": 0.6514,
+  "mrt_ridership_vs_cvs500m_slope_per_1k": 0.2031,
+  "correlation_columns": [
+    "總人口數",
+    "人口密度",
+    "核心消費比(15-64)",
+    "青壯年比(20-39)",
+    "高齡比(65+)",
+    "平均年齡",
+    "老化指數"
+  ],
+  "geocoding_audit": {
+    "has_coord_count": 1700,
+    "missing_coord_count": 0,
+    "unique_coord_points": 1681,
+    "coord_group_size_1_stores": 1662,
+    "coord_group_size_2_stores": 38,
+    "coord_suspect_ge3_stores": 0,
+    "coord_suspect_pct_of_geocoded": 0.0
+  },
+  "school_type_counts": {
+    "國小": 150,
+    "高中職": 68,
+    "國中": 59,
+    "特教學校": 4,
+    "市立大專校院": 2
+  },
+  "district_rent_summary": [
+    {
+      "district": "大安區",
+      "count": 61,
+      "median_rent_ping": 3143.8,
+      "mean_rent_ping": 3472.7
+    },
+    {
+      "district": "中正區",
+      "count": 17,
+      "median_rent_ping": 3047.9,
+      "mean_rent_ping": 3092.5
+    },
+    {
+      "district": "萬華區",
+      "count": 8,
+      "median_rent_ping": 2975.2,
+      "mean_rent_ping": 3810.8
+    },
+    {
+      "district": "信義區",
+      "count": 23,
+      "median_rent_ping": 2803.3,
+      "mean_rent_ping": 3011.6
+    },
+    {
+      "district": "松山區",
+      "count": 22,
+      "median_rent_ping": 2472.7,
+      "mean_rent_ping": 2726.2
+    },
+    {
+      "district": "中山區",
+      "count": 61,
+      "median_rent_ping": 2317.4,
+      "mean_rent_ping": 2656.7
+    },
+    {
+      "district": "士林區",
+      "count": 16,
+      "median_rent_ping": 2155.3,
+      "mean_rent_ping": 2658.5
+    },
+    {
+      "district": "大同區",
+      "count": 10,
+      "median_rent_ping": 1776.8,
+      "mean_rent_ping": 2045.9
+    },
+    {
+      "district": "文山區",
+      "count": 6,
+      "median_rent_ping": 1748.8,
+      "mean_rent_ping": 2338.3
+    },
+    {
+      "district": "北投區",
+      "count": 7,
+      "median_rent_ping": 1593.4,
+      "mean_rent_ping": 1676.5
+    },
+    {
+      "district": "內湖區",
+      "count": 41,
+      "median_rent_ping": 1474.4,
+      "mean_rent_ping": 1944.5
+    },
+    {
+      "district": "南港區",
+      "count": 0,
+      "median_rent_ping": null,
+      "mean_rent_ping": null
+    }
+  ]
+}
