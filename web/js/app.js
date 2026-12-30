@@ -295,9 +295,8 @@
 
   function updateInspector(row) {
     if (!row) return;
-    const splitLabel = row.data_split === "train" ? "訓練集 (Train)" : "測試集 (Test)";
     document.getElementById("selected-li-header").textContent = `${row.district} ${row.li_name}`;
-    document.getElementById("selected-li-subtitle").textContent = `${splitLabel} · ${row.cluster_label} · 最近捷運：${row.nearest_mrt_station}（${fmt(row.nearest_mrt_exit_dist_m, 0)}m）`;
+    document.getElementById("selected-li-subtitle").textContent = `${row.cluster_label} · 最近捷運：${row.nearest_mrt_station}（${fmt(row.nearest_mrt_exit_dist_m, 0)}m）`;
     document.getElementById("selected-li-score").textContent = fmt(row.site_score, 2);
     document.getElementById("selected-li-rank").textContent = `第 ${row.site_rank} / ${state.scoredLis.length} 名`;
 

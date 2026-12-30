@@ -100,7 +100,7 @@
           layer.bringToFront();
           const gapSign = row.market_gap_residual > 0 ? "+" : "";
           const html = [
-            `<strong>${escapeHtml(row.district)} ${escapeHtml(row.li_name)}</strong> (${row.data_split === "train" ? "訓練集" : "測試集"})`,
+            `<strong>${escapeHtml(row.district)} ${escapeHtml(row.li_name)}</strong>`,
             `綜合評分：<b>${formatNumber(row.site_score, 2)}</b>（第 ${row.site_rank} 名）`,
             `500m門市：${row.cvs_count_500m}｜預測：${formatNumber(row.predicted_cvs_500m, 1)}（缺口 ${gapSign}${formatNumber(row.market_gap_residual, 1)}）`,
             `500m公車：${row.bus_stop_count_500m} 處｜500m學校：${row.school_count_500m} 所`,
