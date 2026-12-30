@@ -16,5 +16,20 @@
       "rent_per_ping": 1196.7,
       "reason": "座標落於臺北市界外（疑為地理編碼異常值，已自空間推估排除）"
     }
-  ]
+  ],
+  "rent_imputation_upgrade": {
+    "method": "135 里實價中位數直觀 + 321 里無目標洩漏對數集成補值 (60% Ridge α=50 + 40% RF depth=5)",
+    "observed_lis": 135,
+    "imputed_lis": 321,
+    "non_cvs_feature_count": 15,
+    "legacy_idw_loo_r2": -0.1422,
+    "legacy_idw_loo_mae": 1200.8,
+    "legacy_idw_loo_medae": 858.9,
+    "legacy_idw_loo_mape_pct": 52.8,
+    "ml_imputer_cv_log_r2": 0.137,
+    "ml_imputer_cv_raw_r2": 0.1183,
+    "ml_imputer_cv_mae": 961.5,
+    "ml_imputer_cv_medae": 578.0,
+    "ml_imputer_cv_mape_pct": 36.8
+  }
 }

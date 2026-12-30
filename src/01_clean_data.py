@@ -705,6 +705,70 @@ def clean_bus_stops(
     return df, audit
 
 
+def clean_team_li_rent(li_df: pd.DataFrame) -> tuple[pd.DataFrame | None, dict | None]:
+    """Clean team's 456-li rent summary table (135 observed lis + baseline), fixing 2 char variants."""
+    src = RAW_DIR / "li_rent_imputed_team.csv"
+    if not src.exists():
+        return None, None
+
+    raw = read_csv_auto(src)
+    df = raw.copy()
+    df["行政區"] = df["行政區"].astype(str).str.strip()
+    df["里名"] = df["里名"].astype(str).str.strip().replace({"富臺里": "富台里", "糖廍里": "糖蔀里"})
+    df["li_key"] = df["行政區"] + "_" + df["里名"]
+
+    expected_keys = set(li_df["li_key"].unique())
+    actual_keys = set(df["li_key"].unique())
+    assert actual_keys == expected_keys, (
+        f"Team li rent key mismatch! Extra={actual_keys - expected_keys}, Missing={expected_keys - actual_keys}"
+    )
+
+    out = df[
+        [
+            "li_key",
+            "行政區",
+            "里名",
+            "rent_count",
+            "rent_median",
+            "rent_mean",
+            "is_rent_imputed",
+            "rent_baseline",
+            "rent_final",
+            "佔比_0_14",
+            "佔比_15_24",
+            "佔比_25_44",
+            "佔比_45_64",
+            "佔比_65以上",
+        ]
+    ].rename(
+        columns={
+            "rent_count": "li_rent_count",
+            "rent_median": "li_rent_median",
+            "rent_mean": "li_rent_mean",
+            "rent_baseline": "team_rent_baseline",
+            "rent_final": "team_rent_final",
+        }
+    )
+    out["li_rent_count"] = pd.to_numeric(out["li_rent_count"], errors="coerce").fillna(0).astype(int)
+    out["is_rent_imputed"] = out["is_rent_imputed"].astype(str).str.lower().isin(["true", "1", "yes"])
+    out.to_csv(CLEAN_DIR / "li_rent_team_clean.csv", index=False, encoding="utf-8-sig")
+
+    obs_cnt = int((~out["is_rent_imputed"]).sum())
+    imp_cnt = int(out["is_rent_imputed"].sum())
+    audit = {
+        "rows": int(len(out)),
+        "observed_lis": obs_cnt,
+        "imputed_lis": imp_cnt,
+        "total_in_li_rent_samples": int(out["li_rent_count"].sum()),
+        "fixed_li_name_variants": [
+            {"from": "信義區_富臺里", "to": "信義區_富台里"},
+            {"from": "萬華區_糖廍里", "to": "萬華區_糖蔀里"},
+        ],
+        "leakage_audit_note": "原始團隊補值檔之 rent_final 因含超商密度特徵，在補值里別與 store_density 相關性高達 0.520（實測里僅 0.280）；本系統保留其 135 里實測中位數架構，並於步驟 03 改以無超商特徵之 Ridge+RF 集成模型重算 321 里補值以消除目標洩漏。",
+    }
+    return out, audit
+
+
 def main() -> None:
     CLEAN_DIR.mkdir(parents=True, exist_ok=True)
     li_df, li_audit = clean_li_demographics()
@@ -716,6 +780,7 @@ def main() -> None:
     schools_df, schools_audit = clean_schools(li_gdf_3826)
     rent_df, rent_audit = clean_commercial_rent(taipei_districts, li_gdf_3826)
     bus_df, bus_audit = clean_bus_stops(taipei_districts, li_gdf_3826)
+    team_rent_df, team_rent_audit = clean_team_li_rent(li_df)
 
     audit_all = sanitize_json(
         {
@@ -725,6 +790,7 @@ def main() -> None:
             "schools": schools_audit,
             "commercial_rent": rent_audit,
             "bus_stops": bus_audit,
+            "team_li_rent": team_rent_audit,
         }
     )
     audit_path = CLEAN_DIR / "data_quality_audit.json"
@@ -764,6 +830,12 @@ def main() -> None:
         f"border_snapped={bus_audit['border_snapped_count']}, outside={bus_audit['outside_taipei_count']}; "
         f"unique_names={bus_audit['unique_stop_names']})"
     )
+    if team_rent_audit is not None:
+        print(
+            f"  - Team 456-li rent table: {team_rent_audit['rows']} lis "
+            f"({team_rent_audit['observed_lis']} observed, {team_rent_audit['imputed_lis']} to ML-impute; "
+            f"2 char variants fixed)"
+        )
     print(f"  - Saved audit JSON: {audit_path}")
 
 

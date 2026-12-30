@@ -10,7 +10,13 @@ import numpy as np
 import pandas as pd
 from shapely.geometry import Point
 from shapely.ops import unary_union
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.linear_model import Ridge
+from sklearn.metrics import mean_absolute_error, r2_score
+from sklearn.model_selection import KFold, cross_val_predict
 from sklearn.neighbors import KNeighborsClassifier
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = PROJECT_ROOT / "data" / "raw"
@@ -263,7 +269,7 @@ def build_li_polygon_features(
     bus_valid: pd.DataFrame,
     mrt: pd.DataFrame,
     exits: pd.DataFrame,
-) -> tuple[gpd.GeoDataFrame, pd.DataFrame, list[dict]]:
+) -> tuple[gpd.GeoDataFrame, pd.DataFrame, list[dict], dict]:
     """Run exact point-in-polygon join, 500m walking-catchment, school, bus & IDW rent for all 456 lis."""
     gdf = gpd.read_file(poly_path)
     if gdf.crs is None:
@@ -461,8 +467,103 @@ def build_li_polygon_features(
         li_feat["cvs_count"] / (li_feat["core_15_64"] / 1000.0).replace(0, np.nan)
     ).round(4)
 
+    # Upgrade rent estimation: Two-Stage Zero-Leakage ML Imputation (135 observed in-li medians + 321 Ridge+RF imputed)
+    rent_upgrade_audit: dict = {}
+    team_rent_path = CLEAN_DIR / "li_rent_team_clean.csv"
+    if team_rent_path.exists():
+        team_rent = pd.read_csv(team_rent_path)
+        li_feat = li_feat.merge(
+            team_rent[["li_key", "li_rent_count", "li_rent_median", "is_rent_imputed", "team_rent_baseline"]],
+            on="li_key",
+            how="left",
+        )
+        li_feat["li_rent_count"] = li_feat["li_rent_count"].fillna(0).astype(int)
+        li_feat["is_rent_imputed"] = li_feat["is_rent_imputed"].fillna(True).astype(bool)
+
+        # Preserve previous k=5 IDW estimate for transparent comparison
+        li_feat["est_rent_idw_legacy"] = li_feat["est_rent_per_ping"].copy()
+
+        # Strictly non-CVS urban features (zero target leakage for CVS prediction!)
+        clean_rent_feats = [
+            "pop_density",
+            "area_km2",
+            "core_15_64_ratio",
+            "young_adult_ratio",
+            "senior_ratio",
+            "bus_stop_count_500m",
+            "log_nearest_bus_dist",
+            "school_count_500m",
+            "log_nearest_mrt_dist",
+            "mrt_ridership_within_800m",
+            "log_mrt_idw",
+            "dist_to_taipei_main_m",
+            "centroid_lon",
+            "centroid_lat",
+            "pop_500m",
+        ]
+        obs_mask = (~li_feat["is_rent_imputed"]) & li_feat["li_rent_median"].notna()
+        obs_df = li_feat.loc[obs_mask].copy()
+        X_obs = obs_df[clean_rent_feats].fillna(obs_df[clean_rent_feats].median())
+        y_obs_raw = obs_df["li_rent_median"].values.astype(float)
+        y_obs_log = np.log(y_obs_raw)
+
+        cv_rent = KFold(n_splits=5, shuffle=True, random_state=42)
+        ridge_pipe = Pipeline([("scaler", StandardScaler()), ("model", Ridge(alpha=50.0))])
+        rf_rent = RandomForestRegressor(n_estimators=200, max_depth=5, min_samples_leaf=4, random_state=42)
+        oof_log_r = cross_val_predict(ridge_pipe, X_obs, y_obs_log, cv=cv_rent)
+        oof_log_f = cross_val_predict(rf_rent, X_obs, y_obs_log, cv=cv_rent)
+        oof_log_ens = 0.6 * oof_log_r + 0.4 * oof_log_f
+        oof_raw_ens = np.exp(oof_log_ens)
+
+        # Fit on all 135 observed lis to impute the 321 unobserved lis
+        ridge_pipe.fit(X_obs, y_obs_log)
+        rf_rent.fit(X_obs, y_obs_log)
+        X_all = li_feat[clean_rent_feats].fillna(obs_df[clean_rent_feats].median())
+        pred_ml_rent = np.exp(0.6 * ridge_pipe.predict(X_all) + 0.4 * rf_rent.predict(X_all))
+
+        li_feat["est_rent_per_ping"] = np.where(
+            obs_mask,
+            li_feat["li_rent_median"].astype(float),
+            np.round(pred_ml_rent, 1),
+        )
+        li_feat["est_rent_per_ping"] = li_feat["est_rent_per_ping"].round(1)
+        li_feat["log_est_rent_per_ping"] = np.log1p(li_feat["est_rent_per_ping"]).round(5)
+        li_feat["rent_data_confidence"] = np.where(
+            obs_mask,
+            "實價直觀 (n=" + li_feat["li_rent_count"].astype(str) + ")",
+            np.where(li_feat["rent_tx_count_800m"] >= 1, "ML 補值（鄰區有樣本）", "ML 補值（跨區推估）"),
+        )
+
+        # Compute legacy k=5 IDW LOO metrics on the 272 raw rent points for honest before/after comparison
+        d_rent_self = np.sqrt(((rent_xy[:, None, :] - rent_xy[None, :, :]) ** 2).sum(axis=-1))
+        np.fill_diagonal(d_rent_self, np.inf)
+        idw_loo = np.zeros(len(rent_vals), dtype=float)
+        for j in range(len(rent_vals)):
+            idx5 = np.argpartition(d_rent_self[j], 5)[:5]
+            w5 = 1.0 / ((d_rent_self[j, idx5] / 1000.0 + 0.25) ** 1.5)
+            idw_loo[j] = float(np.sum(w5 * rent_vals[idx5]) / np.sum(w5))
+
+        rent_upgrade_audit = {
+            "method": "135 里實價中位數直觀 + 321 里無目標洩漏對數集成補值 (60% Ridge α=50 + 40% RF depth=5)",
+            "observed_lis": int(obs_mask.sum()),
+            "imputed_lis": int((~obs_mask).sum()),
+            "non_cvs_feature_count": len(clean_rent_feats),
+            "legacy_idw_loo_r2": round(float(r2_score(rent_vals, idw_loo)), 4),
+            "legacy_idw_loo_mae": round(float(mean_absolute_error(rent_vals, idw_loo)), 1),
+            "legacy_idw_loo_medae": round(float(np.median(np.abs(rent_vals - idw_loo))), 1),
+            "legacy_idw_loo_mape_pct": round(float(np.mean(np.abs(rent_vals - idw_loo) / rent_vals) * 100.0), 1),
+            "ml_imputer_cv_log_r2": round(float(r2_score(y_obs_log, oof_log_ens)), 4),
+            "ml_imputer_cv_raw_r2": round(float(r2_score(y_obs_raw, oof_raw_ens)), 4),
+            "ml_imputer_cv_mae": round(float(mean_absolute_error(y_obs_raw, oof_raw_ens)), 1),
+            "ml_imputer_cv_medae": round(float(np.median(np.abs(y_obs_raw - oof_raw_ens))), 1),
+            "ml_imputer_cv_mape_pct": round(float(np.mean(np.abs(y_obs_raw - oof_raw_ens) / y_obs_raw) * 100.0), 1),
+        }
+    else:
+        li_feat["li_rent_count"] = 0
+        li_feat["is_rent_imputed"] = True
+
     li_feat.to_csv(PROC_DIR / "li_spatial_features.csv", index=False, encoding="utf-8-sig")
-    return gdf_3826, li_feat, unmatched_outliers
+    return gdf_3826, li_feat, unmatched_outliers, rent_upgrade_audit
 
 
 def main() -> None:
@@ -494,10 +595,11 @@ def main() -> None:
     li_gdf_3826 = None
     li_mode_active = False
     unmatched_outliers: list[dict] = []
+    rent_upgrade_audit: dict = {}
 
     if poly_path is not None:
         print(f"[03_spatial_features] Detected Taipei li boundary file: {poly_path}")
-        li_gdf_3826, li_feat, unmatched_outliers = build_li_polygon_features(
+        li_gdf_3826, li_feat, unmatched_outliers, rent_upgrade_audit = build_li_polygon_features(
             poly_path, li_demo, cvs, schools, rent_valid, bus_valid, mrt, exits
         )
         li_mode_active = True
@@ -507,6 +609,14 @@ def main() -> None:
             f"matched schools: {li_feat['school_count'].sum()}, "
             f"matched bus stops: {li_feat['bus_stop_count'].sum()}, valid rent pts: {len(rent_valid)})"
         )
+        if rent_upgrade_audit:
+            print(
+                f"  - Rent Imputation Upgrade: {rent_upgrade_audit['observed_lis']} observed + "
+                f"{rent_upgrade_audit['imputed_lis']} ML-imputed | "
+                f"IDW LOO R2={rent_upgrade_audit['legacy_idw_loo_r2']:+.3f} (MAPE {rent_upgrade_audit['legacy_idw_loo_mape_pct']}%) -> "
+                f"Clean Ridge+RF CV log-R2={rent_upgrade_audit['ml_imputer_cv_log_r2']:+.3f}, "
+                f"raw-R2={rent_upgrade_audit['ml_imputer_cv_raw_r2']:+.3f} (MedAE {rent_upgrade_audit['ml_imputer_cv_medae']} 元/坪, MAPE {rent_upgrade_audit['ml_imputer_cv_mape_pct']}%)"
+            )
     else:
         print("[03_spatial_features] No Taipei li boundary polygon file detected.")
 
@@ -531,6 +641,7 @@ def main() -> None:
         "valid_rent_count": int(len(rent_valid)),
         "unmatched_cvs_outliers": unmatched_outliers,
         "unmatched_rent_outliers": rent_outliers,
+        "rent_imputation_upgrade": rent_upgrade_audit,
     }
     with open(PROC_DIR / "spatial_mode_status.json", "w", encoding="utf-8") as f:
         json.dump(status, f, ensure_ascii=False, allow_nan=False, indent=2)

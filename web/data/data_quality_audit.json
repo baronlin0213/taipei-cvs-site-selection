@@ -263,6 +263,23 @@
     },
     "note": "含台北市公車站牌點位（BSM_BUSSTO/BSM_CHINES），與里界誤差 <=50m 之邊界站牌採最近鄰歸戶。"
   },
+  "team_li_rent": {
+    "rows": 456,
+    "observed_lis": 135,
+    "imputed_lis": 321,
+    "total_in_li_rent_samples": 265,
+    "fixed_li_name_variants": [
+      {
+        "from": "信義區_富臺里",
+        "to": "信義區_富台里"
+      },
+      {
+        "from": "萬華區_糖廍里",
+        "to": "萬華區_糖蔀里"
+      }
+    ],
+    "leakage_audit_note": "原始團隊補值檔之 rent_final 因含超商密度特徵，在補值里別與 store_density 相關性高達 0.520（實測里僅 0.280）；本系統保留其 135 里實測中位數架構，並於步驟 03 改以無超商特徵之 Ridge+RF 集成模型重算 321 里補值以消除目標洩漏。"
+  },
   "spatial_mode_status": {
     "li_polygon_mode_active": true,
     "li_polygon_file": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\taipei-cvs-site-selection\\data\\raw\\taipei_li\\G97_A_CAVLGE_P.shp",
@@ -281,7 +298,22 @@
         "rent_per_ping": 1196.7,
         "reason": "座標落於臺北市界外（疑為地理編碼異常值，已自空間推估排除）"
       }
-    ]
+    ],
+    "rent_imputation_upgrade": {
+      "method": "135 里實價中位數直觀 + 321 里無目標洩漏對數集成補值 (60% Ridge α=50 + 40% RF depth=5)",
+      "observed_lis": 135,
+      "imputed_lis": 321,
+      "non_cvs_feature_count": 15,
+      "legacy_idw_loo_r2": -0.1422,
+      "legacy_idw_loo_mae": 1200.8,
+      "legacy_idw_loo_medae": 858.9,
+      "legacy_idw_loo_mape_pct": 52.8,
+      "ml_imputer_cv_log_r2": 0.137,
+      "ml_imputer_cv_raw_r2": 0.1183,
+      "ml_imputer_cv_mae": 961.5,
+      "ml_imputer_cv_medae": 578.0,
+      "ml_imputer_cv_mape_pct": 36.8
+    }
   },
   "geocoding_upgrade_comparison": {
     "previous_geocoded": 1588,

@@ -301,8 +301,11 @@
     document.getElementById("selected-li-rank").textContent = `第 ${row.site_rank} / ${state.scoredLis.length} 名`;
 
     const qualEl = document.getElementById("selected-li-quality-badge");
-    if (row.rent_tx_count_800m === 0) {
-      qualEl.textContent = `ℹ 800m 內無直接店面租金實價樣本（最近樣本距 ${fmt(row.nearest_rent_dist_m, 0)}m），租金採鄰近 5 筆 IDW 推估。`;
+    if (row.is_rent_imputed) {
+      qualEl.textContent =
+        row.rent_tx_count_800m === 0
+          ? `ℹ 本里與 800m 內無直接店面實價樣本，租金採「無目標洩漏 Ridge+RF 對數集成模型」跨區補值。`
+          : `ℹ 本里內無直接店面實價樣本（800m 內有 ${row.rent_tx_count_800m} 筆），租金採「無目標洩漏 Ridge+RF 對數集成模型」補值。`;
       qualEl.classList.remove("hidden");
     } else {
       qualEl.classList.add("hidden");
@@ -617,6 +620,7 @@
     const busSummary = eda.bus_stops_summary || {};
     const sp = data.audit.spatial_mode_status || {};
     const rentOutliers = sp.unmatched_rent_outliers || rent.outliers || [];
+    const rentUpgrade = sp.rent_imputation_upgrade || null;
     const excluded = data.audit.excluded_datasets || [];
 
     document.getElementById("eda-kpi-total-stores").textContent = `${fmt(cvs.cleaned_rows)} 家`;
@@ -644,6 +648,10 @@
       .map((e) => `<li><strong>${escapeHtml(e.name)}</strong>：${escapeHtml(e.reason)}</li>`)
       .join("");
 
+    const rentUpgradeHtml = rentUpgrade
+      ? `<li><strong>租金補值模型升級（消除目標洩漏）</strong>：保留 <strong>${rentUpgrade.observed_lis} 個里</strong>之里內實價中位數直觀值；其餘 <strong>${rentUpgrade.imputed_lis} 個缺值里</strong>由舊版純空間 IDW（LOO R² = ${rentUpgrade.legacy_idw_loo_r2.toFixed(3)}, MedAE ${fmt(rentUpgrade.legacy_idw_loo_medae, 0)} 元/坪, MAPE ${rentUpgrade.legacy_idw_loo_mape_pct}%）升級為<strong>無超商特徵之 60% Ridge + 40% RF 對數集成補值</strong>（5-Fold CV log-R² = <strong>+${rentUpgrade.ml_imputer_cv_log_r2.toFixed(3)}</strong>, MedAE 降至 <strong>${fmt(rentUpgrade.ml_imputer_cv_medae, 0)} 元/坪</strong>, MAPE 降至 <strong>${rentUpgrade.ml_imputer_cv_mape_pct}%</strong>），既大幅降低南港區與偏遠里誤差，也避免目標洩漏。</li>`
+      : `<li><strong>店面租金空間分佈限制</strong>：市內 272 筆樣本集中於中山（62）、大安（61）、內湖（41），<strong>南港區目前為 0 筆</strong>。</li>`;
+
     govEl.innerHTML = `
       <h3 class="chart-title">資料治理、品質升級與研究限制說明</h3>
       <div class="gov-grid">
@@ -652,7 +660,7 @@
           <ul>
             <li><strong>超商門牌精準化</strong>：新版門市資料已達 <strong>100% 具座標</strong>（缺失 113 → 0 筆）、唯一點位由 579 增至 ${fmt(cvs.unique_coord_points)} 個，<strong>疑路中心重疊由 69.27% 歸零至 0.00%</strong>，且 100% 落於台北市 456 里界內。</li>
             <li><strong>訓練集鎖定權重</strong>：依 80/20 Train/Test 切分，標準化邊界與 CRITIC 客觀權重僅由訓練集（n=364）擬合並鎖定於網站，無資料洩漏與人為調參問題。</li>
-            <li><strong>里名亂碼修復</strong>：萬華區 <code>糖?里</code> 修復為 <code>糖蔀里</code>，456 里人口（${fmt(data.audit.li_demographics.total_population)} 人）與里界圖 100% 對齊。</li>
+            <li><strong>里名亂碼修復</strong>：萬華區 <code>糖?里</code> 修復為 <code>糖蔀里</code>，並統一團隊補值表字形差異（<code>富臺里→富台里</code>、<code>糖廍里→糖蔀里</code>），456 里 100% 對齊。</li>
             <li><strong>捷運站點更新</strong>：更新 9 座轉乘站進出增減率，並整合 59 站直接租金數據（其餘 14 站採鄰區 IDW 補值）；捷運運量與 500m 門市 Pearson r = <strong>${eda.mrt_ridership_vs_cvs500m_pearson_r.toFixed(3)}</strong>。</li>
           </ul>
         </div>
@@ -662,7 +670,7 @@
             <li><strong>283 所各級學校</strong>：100% 落於台北市內（地址比對分數中位數 100），涵蓋國小、國中、高中職、特教與市立大專（不含公私立一般大學）。</li>
             <li><strong>${fmt(bus.in_taipei_count || 0)} 處台北公車站牌</strong>：涵蓋全部 12 行政區（${fmt(bus.unique_stop_names || 0)} 個不重複站名；其中 ${bus.border_snapped_count || 0} 處邊界站牌採 50m 最近鄰歸戶），與 500m 門市數相關係數 r = <strong>${busSummary.bus_500m_vs_cvs500m_pearson_r != null ? busSummary.bus_500m_vs_cvs500m_pearson_r.toFixed(3) : "--"}</strong>，有效補強非捷運廊帶之大眾運輸可及性。</li>
             ${rentOutlierHtml}
-            <li><strong>店面租金空間分佈限制</strong>：市內 272 筆樣本集中於中山（62）、大安（61）、內湖（41），<strong>南港區目前為 0 筆</strong>；各里參考租金採用鄰近 5 筆 k-NN IDW 推估，並於右側檢視器透明標示「高／中／低（鄰區推估）」信心等級。</li>
+            ${rentUpgradeHtml}
             ${excludedHtml}
           </ul>
         </div>

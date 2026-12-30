@@ -262,5 +262,22 @@
       "萬華區": 149
     },
     "note": "含台北市公車站牌點位（BSM_BUSSTO/BSM_CHINES），與里界誤差 <=50m 之邊界站牌採最近鄰歸戶。"
+  },
+  "team_li_rent": {
+    "rows": 456,
+    "observed_lis": 135,
+    "imputed_lis": 321,
+    "total_in_li_rent_samples": 265,
+    "fixed_li_name_variants": [
+      {
+        "from": "信義區_富臺里",
+        "to": "信義區_富台里"
+      },
+      {
+        "from": "萬華區_糖廍里",
+        "to": "萬華區_糖蔀里"
+      }
+    ],
+    "leakage_audit_note": "原始團隊補值檔之 rent_final 因含超商密度特徵，在補值里別與 store_density 相關性高達 0.520（實測里僅 0.280）；本系統保留其 135 里實測中位數架構，並於步驟 03 改以無超商特徵之 Ridge+RF 集成模型重算 321 里補值以消除目標洩漏。"
   }
 }
