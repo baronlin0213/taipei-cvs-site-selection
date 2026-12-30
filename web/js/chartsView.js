@@ -17,25 +17,53 @@
     }
   }
 
-  function renderSelectedLiRadar(row, cityAvg) {
+  function renderSelectedLiRadar(row, cityAvg, includeRent = true) {
     const canvas = document.getElementById("selected-li-radar");
     if (!canvas || !row) return;
     destroyChart("radar");
+    const labels = includeRent
+      ? ["人口需求", "捷運可及", "公車路網", "學區客源", "避開競品", "租金友善"]
+      : ["人口需求", "捷運可及", "公車路網", "學區客源", "避開競品"];
+    const rowData = includeRent
+      ? [
+          row.norm_pop_demand,
+          row.norm_mrt_access,
+          row.norm_bus_access,
+          row.norm_school_access,
+          row.norm_competition_inverse,
+          row.norm_rent_friendly,
+        ]
+      : [
+          row.norm_pop_demand,
+          row.norm_mrt_access,
+          row.norm_bus_access,
+          row.norm_school_access,
+          row.norm_competition_inverse,
+        ];
+    const avgData = includeRent
+      ? [
+          cityAvg.norm_pop_demand,
+          cityAvg.norm_mrt_access,
+          cityAvg.norm_bus_access,
+          cityAvg.norm_school_access,
+          cityAvg.norm_competition_inverse,
+          cityAvg.norm_rent_friendly,
+        ]
+      : [
+          cityAvg.norm_pop_demand,
+          cityAvg.norm_mrt_access,
+          cityAvg.norm_bus_access,
+          cityAvg.norm_school_access,
+          cityAvg.norm_competition_inverse,
+        ];
     charts.radar = new Chart(canvas, {
       type: "radar",
       data: {
-        labels: ["人口需求", "捷運可及", "公車路網", "學區客源", "避開競品", "租金友善"],
+        labels,
         datasets: [
           {
             label: `${row.district}${row.li_name}`,
-            data: [
-              row.norm_pop_demand,
-              row.norm_mrt_access,
-              row.norm_bus_access,
-              row.norm_school_access,
-              row.norm_competition_inverse,
-              row.norm_rent_friendly,
-            ],
+            data: rowData,
             fill: true,
             backgroundColor: "rgba(15, 118, 110, 0.22)",
             borderColor: "#0f766e",
@@ -45,14 +73,7 @@
           },
           {
             label: "全市平均",
-            data: [
-              cityAvg.norm_pop_demand,
-              cityAvg.norm_mrt_access,
-              cityAvg.norm_bus_access,
-              cityAvg.norm_school_access,
-              cityAvg.norm_competition_inverse,
-              cityAvg.norm_rent_friendly,
-            ],
+            data: avgData,
             fill: false,
             borderColor: "#94a3b8",
             borderDash: [4, 4],

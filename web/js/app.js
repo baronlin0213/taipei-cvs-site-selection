@@ -19,6 +19,7 @@
 
   const state = {
     activeTab: "map",
+    includeRent: true,
     colorMode: "mcda",
     filterDistrict: "ALL",
     filterCluster: "ALL",
@@ -141,8 +142,35 @@
     window.TaipeiCVS.mapView.flyToMrt(stationName);
   }
 
+  function getActiveLiMode() {
+    const modes = data.mcdaPresets.li_456.modes;
+    if (modes) {
+      return state.includeRent ? modes.with_rent : modes.without_rent;
+    }
+    return {
+      label: "含租金權重（6 大準則）",
+      description: "",
+      learned_weights: data.mcdaPresets.li_456.learned_weights,
+      top_10: data.mcdaPresets.li_456.top_10,
+    };
+  }
+
+  function getActiveMlKeys() {
+    if (state.includeRent || !data.modelMetrics.li_catchment_500m_no_rent) {
+      return {
+        primaryKey: "li_catchment_500m",
+        ablationKey: "li_in_polygon_ablation",
+      };
+    }
+    return {
+      primaryKey: "li_catchment_500m_no_rent",
+      ablationKey: "li_in_polygon_ablation_no_rent",
+    };
+  }
+
   function initGlobalKpis() {
-    const liMl = data.modelMetrics.li_catchment_500m;
+    const { primaryKey } = getActiveMlKeys();
+    const liMl = data.modelMetrics[primaryKey];
     const bestRow = liMl.metrics.find((m) => m.model === liMl.best_model) || liMl.metrics[0];
     const cvsAudit = data.audit.cvs_stores;
     const geoPct = (cvsAudit.has_coord_count / Math.max(1, cvsAudit.cleaned_rows)) * 100;
@@ -155,8 +183,59 @@
     }
   }
 
+  function syncRentToggleUi() {
+    const on = state.includeRent;
+    const chkMap = document.getElementById("toggle-include-rent");
+    const chkMl = document.getElementById("toggle-include-rent-ml");
+    const boxMap = document.getElementById("rent-toggle-box");
+    const boxMl = document.getElementById("rent-toggle-inline-ml");
+    const statusMap = document.getElementById("rent-mode-status");
+    const statusMl = document.getElementById("rent-mode-status-ml");
+    const descEl = document.getElementById("locked-weights-desc");
+    const radarTitleEl = document.getElementById("selected-li-radar-title");
+
+    if (chkMap) chkMap.checked = on;
+    if (chkMl) chkMl.checked = on;
+    if (boxMap) boxMap.classList.toggle("is-off", !on);
+    if (boxMl) boxMl.classList.toggle("is-off", !on);
+    if (statusMap) {
+      statusMap.textContent = on
+        ? "已開啟 · 含租金（6 準則）"
+        : "已關閉 · 不含租金（5 準則）";
+    }
+    if (statusMl) {
+      statusMl.textContent = on ? "含租金訓練 (20特徵)" : "不含租金訓練 (18特徵)";
+    }
+    if (descEl) {
+      descEl.innerHTML = on
+        ? "目前為 <strong>含租金訓練（6 項準則）</strong>：依 80/20 訓練集以 CRITIC 客觀賦權並鎖定。若擔心租金樣本不足造成失真，可關閉上方開關切換至無租金模式。"
+        : "目前為 <strong>不含租金訓練（5 項準則）</strong>：已排除稀疏租金資料，僅以 100% 全市覆蓋之人口、捷運、公車、學校與超商於訓練集客觀賦權並鎖定。";
+    }
+    if (radarTitleEl) {
+      radarTitleEl.textContent = on
+        ? "六大選址準則分數 (0–100，訓練集標準化)"
+        : "五大選址準則分數 (0–100，不含租金)";
+    }
+  }
+
+  function setIncludeRent(nextVal) {
+    state.includeRent = Boolean(nextVal);
+    const locked = window.TaipeiCVS.mcda.getLockedScoredLis(data.liScores, state.includeRent);
+    state.scoredLis = locked.scored;
+    state.scoreMap = locked.scoreMap;
+
+    syncRentToggleUi();
+    initGlobalKpis();
+    renderLockedWeightsPanel();
+    applyFiltersAndRender();
+    if (state.activeTab === "ml") {
+      renderMlTab();
+    }
+  }
+
   function renderLockedWeightsPanel() {
-    const lw = data.mcdaPresets.li_456.learned_weights;
+    const activeMode = getActiveLiMode();
+    const lw = activeMode.learned_weights;
     const listEl = document.getElementById("locked-weights-list");
     listEl.innerHTML = lw.weights
       .map(
@@ -180,14 +259,22 @@
       .map((p) => `<span class="ml-pillar-chip">${escapeHtml(p.label)} ${p.weight_pct.toFixed(1)}%</span>`)
       .join("");
     boxEl.innerHTML = `
-      <div class="ml-weight-summary-title">監督式 RF 訓練驗證（需求端權重對照）</div>
+      <div class="ml-weight-summary-title">監督式 RF 訓練驗證（${state.includeRent ? "含租金・5 大需求面向" : "不含租金・4 大需求面向"}）</div>
       <div>測試集表現（n=${sup.test_n}）：<strong>R² = ${sup.test_r2.toFixed(3)}</strong>｜RMSE = ${sup.test_rmse.toFixed(2)}</div>
       <div class="ml-pillar-chips">${chips}</div>
     `;
   }
 
   function initMapControls() {
+    syncRentToggleUi();
     renderLockedWeightsPanel();
+
+    const toggleRentWeight = document.getElementById("toggle-include-rent");
+    if (toggleRentWeight) {
+      toggleRentWeight.addEventListener("change", (e) => {
+        setIncludeRent(e.target.checked);
+      });
+    }
 
     const districts = [...new Set(data.liScores.map((r) => r.district))].sort();
     const distSelect = document.getElementById("filter-district");
@@ -262,9 +349,10 @@
     });
 
     document.getElementById("btn-export-csv").addEventListener("click", () => {
+      const modeTag = state.includeRent ? "with_rent" : "without_rent";
       window.TaipeiCVS.mcda.exportFilteredCsv(
         state.filteredLis,
-        `taipei_cvs_locked_scores_${state.filterDistrict}_${state.filteredLis.length}lis.csv`
+        `taipei_cvs_${modeTag}_${state.filterDistrict}_${state.filteredLis.length}lis.csv`
       );
     });
   }
@@ -332,7 +420,7 @@
       .join("");
     document.getElementById("selected-li-metrics").innerHTML = metricsHtml;
 
-    window.TaipeiCVS.chartsView.renderSelectedLiRadar(row, state.cityAvg);
+    window.TaipeiCVS.chartsView.renderSelectedLiRadar(row, state.cityAvg, state.includeRent);
   }
 
   function renderTop15Table() {
@@ -373,6 +461,13 @@
 
   /* TAB 2: ML Dashboard */
   function initMlControls() {
+    const toggleRentMl = document.getElementById("toggle-include-rent-ml");
+    if (toggleRentMl) {
+      toggleRentMl.addEventListener("change", (e) => {
+        setIncludeRent(e.target.checked);
+      });
+    }
+
     document.querySelectorAll("#ml-dataset-toggle .seg-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.mlDataset = btn.dataset.dataset;
@@ -385,17 +480,20 @@
       btn.addEventListener("click", () => {
         state.mlMetric = btn.dataset.metric;
         document.querySelectorAll("#ml-metric-toggle .mini-seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
-        window.TaipeiCVS.chartsView.renderMlModelsChart(data.modelMetrics[state.mlDataset], state.mlMetric);
+        const activeKey = state.mlDataset === "li_catchment_500m" ? getActiveMlKeys().primaryKey : state.mlDataset;
+        window.TaipeiCVS.chartsView.renderMlModelsChart(data.modelMetrics[activeKey], state.mlMetric);
       });
     });
   }
 
   function renderMlTab() {
     const isLi = state.mlDataset === "li_catchment_500m";
-    const ds = data.modelMetrics[state.mlDataset];
-    const fi = data.featureImportance[state.mlDataset];
-    const primaryLi = data.modelMetrics.li_catchment_500m;
-    const ablationLi = data.modelMetrics.li_in_polygon_ablation;
+    const { primaryKey, ablationKey } = getActiveMlKeys();
+    const activeDsKey = isLi ? primaryKey : state.mlDataset;
+    const ds = data.modelMetrics[activeDsKey];
+    const fi = data.featureImportance[activeDsKey];
+    const primaryLi = data.modelMetrics[primaryKey];
+    const ablationLi = data.modelMetrics[ablationKey];
     const bestRow = ds.metrics.find((m) => m.model === ds.best_model) || ds.metrics[0];
 
     const bestLiR2 = primaryLi.metrics.find((m) => m.model === primaryLi.best_model).r2_cv_mean;
@@ -410,8 +508,16 @@
     document.getElementById("ml-kpi-mape-sub").textContent = `OOF MAPE: ${bestRow.oof_mape_pct.toFixed(2)}%`;
     document.getElementById("ml-kpi-maup-gain").textContent = `~${ratio}x`;
 
-    document.getElementById("ml-table-dataset-badge").textContent = isLi ? "456 里主模型" : "73 捷運站輔模型";
-    document.getElementById("fi-subtitle").textContent = `模型：${fi.model}（含公車站牌、學校數與店面租金特徵，以 RMSE 增幅衡量）`;
+    document.getElementById("ml-table-dataset-badge").textContent = isLi
+      ? state.includeRent
+        ? "456 里主模型（含租金・20特徵）"
+        : "456 里主模型（不含租金・18特徵）"
+      : "73 捷運站輔模型";
+    document.getElementById("fi-subtitle").textContent = isLi
+      ? state.includeRent
+        ? `模型：${fi.model}（含公車站牌、學校數與店面租金共 20 特徵，以 RMSE 增幅衡量）`
+        : `模型：${fi.model}（不含租金共 18 項全區覆蓋特徵，以 RMSE 增幅衡量）`
+      : `模型：${fi.model}（73 捷運站 15 項特徵，以 RMSE 增幅衡量）`;
     document.getElementById("gap-col-name").textContent = isLi ? "里別" : "捷運站";
     document.getElementById("sat-col-name").textContent = isLi ? "里別" : "捷運站";
 
@@ -433,7 +539,7 @@
       })
       .join("");
 
-    const sourceRows = isLi ? data.liScores : data.mrtScores;
+    const sourceRows = isLi ? state.scoredLis : data.mrtScores;
     const topGap = [...sourceRows].sort((a, b) => b.market_gap_residual - a.market_gap_residual).slice(0, 15);
     const topSat = [...sourceRows].sort((a, b) => a.market_gap_residual - b.market_gap_residual).slice(0, 10);
 
@@ -686,7 +792,7 @@
       state.clusterProfiles = data.liClusters.cluster_profiles;
       state.cityAvg = computeCityAverage(data.liScores);
 
-      const locked = window.TaipeiCVS.mcda.getLockedScoredLis(data.liScores);
+      const locked = window.TaipeiCVS.mcda.getLockedScoredLis(data.liScores, state.includeRent);
       state.scoredLis = locked.scored;
       state.scoreMap = locked.scoreMap;
 

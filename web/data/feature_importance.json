@@ -124,6 +124,119 @@
       }
     ]
   },
+  "li_catchment_500m_no_rent": {
+    "model": "RandomForest",
+    "features": [
+      {
+        "feature": "log_mrt_idw",
+        "label": "捷運IDW可及性(對數)",
+        "importance_mean": 4.2778,
+        "importance_std": 0.1669
+      },
+      {
+        "feature": "pop_density",
+        "label": "里人口密度",
+        "importance_mean": 1.3252,
+        "importance_std": 0.0706
+      },
+      {
+        "feature": "bus_stop_count_500m",
+        "label": "500m公車站牌數",
+        "importance_mean": 1.1023,
+        "importance_std": 0.0694
+      },
+      {
+        "feature": "area_km2",
+        "label": "里面積(km²)",
+        "importance_mean": 0.7727,
+        "importance_std": 0.0693
+      },
+      {
+        "feature": "mrt_ridership_within_800m",
+        "label": "800m捷運日均人流",
+        "importance_mean": 0.6537,
+        "importance_std": 0.0476
+      },
+      {
+        "feature": "mean_age",
+        "label": "平均年齡",
+        "importance_mean": 0.4501,
+        "importance_std": 0.0395
+      },
+      {
+        "feature": "dist_to_taipei_main_m",
+        "label": "距台北車站(m)",
+        "importance_mean": 0.449,
+        "importance_std": 0.0312
+      },
+      {
+        "feature": "young_adult_ratio",
+        "label": "青壯年比(20-39)",
+        "importance_mean": 0.4275,
+        "importance_std": 0.0266
+      },
+      {
+        "feature": "log_nearest_bus_dist",
+        "label": "最近公車站距(對數)",
+        "importance_mean": 0.4162,
+        "importance_std": 0.0388
+      },
+      {
+        "feature": "core_15_64_ratio",
+        "label": "核心消費比(15-64)",
+        "importance_mean": 0.3929,
+        "importance_std": 0.044
+      },
+      {
+        "feature": "log_nearest_mrt_dist",
+        "label": "最近捷運出口距(對數)",
+        "importance_mean": 0.3365,
+        "importance_std": 0.0275
+      },
+      {
+        "feature": "core_pop_500m",
+        "label": "500m周邊核心人口",
+        "importance_mean": 0.3299,
+        "importance_std": 0.0258
+      },
+      {
+        "feature": "pop_500m",
+        "label": "500m周邊總人口",
+        "importance_mean": 0.2131,
+        "importance_std": 0.0198
+      },
+      {
+        "feature": "mrt_exits_within_500m",
+        "label": "500m捷運出口數",
+        "importance_mean": 0.2108,
+        "importance_std": 0.0214
+      },
+      {
+        "feature": "senior_ratio",
+        "label": "高齡比(65+)",
+        "importance_mean": 0.1485,
+        "importance_std": 0.0123
+      },
+      {
+        "feature": "log_nearest_school_dist",
+        "label": "最近學校距(對數)",
+        "importance_mean": 0.1455,
+        "importance_std": 0.0105
+      },
+      {
+        "feature": "population",
+        "label": "里總人口數",
+        "importance_mean": 0.1372,
+        "importance_std": 0.0147
+      },
+      {
+        "feature": "school_count_500m",
+        "label": "500m各級學校數",
+        "importance_mean": 0.0379,
+        "importance_std": 0.0047
+      }
+    ]
+  },
   "mrt_catchment_500m": {
     "model": "Ridge (α=10)",
     "features": [

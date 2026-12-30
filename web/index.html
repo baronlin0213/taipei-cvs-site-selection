@@ -104,8 +104,18 @@
               <h3 class="section-title">訓練集自動學得權重</h3>
               <span class="lock-badge">🔒 已鎖定</span>
             </div>
-            <p class="helper-text" style="margin-top:0;margin-bottom:10px">
-              依 <strong>80/20 訓練/測試切分</strong>（n=364 / n=92），僅使用訓練集以 <strong>CRITIC 客觀賦權法</strong> 計算並固定，避免人為主觀調參與資料洩漏。
+            <div class="rent-toggle-box" id="rent-toggle-box">
+              <div class="rent-toggle-meta">
+                <span class="rent-toggle-title">租金納入權重訓練</span>
+                <span class="rent-toggle-status" id="rent-mode-status">已開啟 · 含租金（6 準則）</span>
+              </div>
+              <label class="toggle-switch" aria-label="切換是否將租金納入權重與模型訓練">
+                <input type="checkbox" id="toggle-include-rent" checked />
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <p id="locked-weights-desc" class="helper-text" style="margin-top:0;margin-bottom:10px">
+              依 <strong>80/20 訓練/測試切分</strong>（n=364 / n=92），僅使用訓練集以 <strong>CRITIC 客觀賦權法</strong> 計算並固定；可透過上方開關對照「含租金」與「不含租金」之鎖定訓練結果。
             </p>
             <div id="locked-weights-list" class="locked-weight-list"></div>
             <div id="ml-demand-weights-box" class="ml-weight-summary"></div>
@@ -201,7 +211,7 @@
             <div id="selected-li-metrics" class="mini-metrics-grid"></div>
 
             <div class="radar-wrap">
-              <div class="radar-title">六大選址準則分數 (0–100，訓練集標準化)</div>
+              <div id="selected-li-radar-title" class="radar-title">六大選址準則分數 (0–100，訓練集標準化)</div>
               <div class="chart-box chart-box-radar">
                 <canvas id="selected-li-radar"></canvas>
               </div>
@@ -239,9 +249,18 @@
           <h2 class="page-heading">機器學習模型基準評估與 MAUP 空間尺度消融實驗</h2>
           <p class="page-desc">使用 5-Fold 交叉驗證比較 6 種回歸模型，驗證以「500m 步行生活圈」取代「單一里多邊形」預測門市數對解決可變面積單元問題（MAUP）的效益。</p>
         </div>
-        <div id="ml-dataset-toggle" class="segmented-control" role="group" aria-label="切換模型資料集">
-          <button type="button" class="seg-btn active" data-dataset="li_catchment_500m">456 里主模型</button>
-          <button type="button" class="seg-btn" data-dataset="mrt_catchment_500m">73 捷運站輔模型</button>
+        <div class="ml-toolbar-right">
+          <div class="rent-toggle-inline" id="rent-toggle-inline-ml">
+            <span class="rent-toggle-inline-label" id="rent-mode-status-ml">含租金訓練 (20特徵)</span>
+            <label class="toggle-switch toggle-switch-sm" aria-label="切換機器學習模型是否納入租金特徵">
+              <input type="checkbox" id="toggle-include-rent-ml" checked />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div id="ml-dataset-toggle" class="segmented-control" role="group" aria-label="切換模型資料集">
+            <button type="button" class="seg-btn active" data-dataset="li_catchment_500m">456 里主模型</button>
+            <button type="button" class="seg-btn" data-dataset="mrt_catchment_500m">73 捷運站輔模型</button>
+          </div>
         </div>
       </div>
 

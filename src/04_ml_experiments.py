@@ -73,6 +73,9 @@ FEATURE_LABELS_LI = {
     "dist_to_taipei_main_m": "距台北車站(m)",
 }
 
+RENT_FEATURE_COLS = {"log_est_rent_per_ping", "rent_tx_count_800m"}
+FEATURE_LABELS_LI_NO_RENT = {k: v for k, v in FEATURE_LABELS_LI.items() if k not in RENT_FEATURE_COLS}
+
 
 def build_models(for_li_456: bool = False) -> dict[str, Pipeline | object]:
     if for_li_456:
@@ -842,12 +845,21 @@ def mm_fit_transform(train_series: pd.Series, all_series: pd.Series, invert: boo
     return 100.0 - scaled if invert else scaled
 
 
-def run_li_mcda_scoring(li_feat: pd.DataFrame, li_500_bench: dict, li_clusters_df: pd.DataFrame) -> tuple[dict, pd.DataFrame, list[dict]]:
-    """Compute locked site-selection weights strictly on the 80% training split (zero data leakage)."""
+def run_li_mcda_scoring(
+    li_feat: pd.DataFrame,
+    li_500_bench: dict,
+    li_500_bench_no_rent: dict,
+    li_clusters_df: pd.DataFrame,
+) -> tuple[dict, pd.DataFrame, list[dict]]:
+    """Compute locked site-selection weights strictly on the 80% training split for both with_rent and without_rent modes."""
     df = li_feat.copy().reset_index(drop=True)
     df["predicted_cvs_500m"] = np.round(li_500_bench["oof_predictions"], 2)
     df["market_gap_residual"] = np.round(li_500_bench["residuals"], 2)
     df["market_gap_zscore"] = np.round(li_500_bench["gap_zscore"], 3)
+
+    df["predicted_cvs_500m_no_rent"] = np.round(li_500_bench_no_rent["oof_predictions"], 2)
+    df["market_gap_residual_no_rent"] = np.round(li_500_bench_no_rent["residuals"], 2)
+    df["market_gap_zscore_no_rent"] = np.round(li_500_bench_no_rent["gap_zscore"], 3)
 
     df = df.merge(
         li_clusters_df[["li_key", "cluster", "cluster_label"]],
@@ -879,7 +891,7 @@ def run_li_mcda_scoring(li_feat: pd.DataFrame, li_500_bench: dict, li_clusters_d
     df["norm_rent_friendly"] = mm_fit_transform(tr["log_est_rent_per_ping"], df["log_est_rent_per_ping"], invert=True)
     df["norm_growth"] = mm_fit_transform(tr["nearest_mrt_growth_pct"], df["nearest_mrt_growth_pct"])
 
-    criteria_meta = [
+    criteria_meta_with_rent = [
         ("competition_inverse", "norm_competition_inverse", "避開競品飽和度", "負向指標（500m 門市越少分數越高）"),
         ("mrt_access", "norm_mrt_access", "捷運交通可及性", "正向指標（捷運 IDW 人流加權越高越高）"),
         ("bus_access", "norm_bus_access", "公車路網可及性", "正向指標（500m 公車站牌數與最近站距）"),
@@ -887,92 +899,125 @@ def run_li_mcda_scoring(li_feat: pd.DataFrame, li_500_bench: dict, li_clusters_d
         ("pop_demand", "norm_pop_demand", "人口與核心客群", "正向指標（人口密度與 500m 核心客群）"),
         ("school_access", "norm_school_access", "學區穩定客源", "正向指標（500m 學校數與最近距離）"),
     ]
-    crit_cols = [m[1] for m in criteria_meta]
+    criteria_meta_no_rent = [c for c in criteria_meta_with_rent if c[0] != "rent_friendly"]
 
-    # CRITIC objective weights strictly computed on training rows only
-    X_tr = df.loc[train_idx, crit_cols].values / 100.0
-    stds = X_tr.std(axis=0)
-    corr = np.corrcoef(X_tr, rowvar=False)
-    conflict = (1.0 - corr).sum(axis=1)
-    critic_info = stds * conflict
-    w_arr = critic_info / critic_info.sum()
-
-    learned_weights_list = []
-    weight_map = {}
-    for (key, norm_col, label, direction), w in zip(criteria_meta, w_arr):
-        wf = float(w)
-        weight_map[norm_col] = wf
-        learned_weights_list.append(
-            {
-                "key": key,
-                "norm_col": norm_col,
-                "label": label,
-                "direction": direction,
-                "weight": round(wf, 4),
-                "weight_pct": round(wf * 100.0, 2),
-            }
-        )
-    learned_weights_list.sort(key=lambda x: x["weight"], reverse=True)
-
-    # Secondary verification: Supervised RF Demand Pillar Weights fit strictly on train_idx
-    demand_groups = {
+    demand_groups_with_rent = {
         "捷運交通可及性": ["log_mrt_idw", "mrt_ridership_within_800m", "log_nearest_mrt_dist", "mrt_exits_within_500m", "dist_to_taipei_main_m"],
         "公車路網可及性": ["bus_stop_count_500m", "log_nearest_bus_dist"],
         "人口與核心客群": ["pop_density", "population", "area_km2", "pop_500m", "core_pop_500m", "core_15_64_ratio", "young_adult_ratio", "senior_ratio", "mean_age"],
         "商業租金與活絡度": ["rent_tx_count_800m", "log_est_rent_per_ping"],
         "學區穩定客源": ["school_count_500m", "log_nearest_school_dist"],
     }
-    demand_cols = [c for cols in demand_groups.values() for c in cols]
-    X_ml_tr = df.loc[train_idx, demand_cols].fillna(df.loc[train_idx, demand_cols].median())
-    y_ml_tr = df.loc[train_idx, "cvs_count_500m"].values.astype(float)
-    X_ml_te = df.loc[test_idx, demand_cols].fillna(df.loc[train_idx, demand_cols].median())
-    y_ml_te = df.loc[test_idx, "cvs_count_500m"].values.astype(float)
+    demand_groups_no_rent = {k: v for k, v in demand_groups_with_rent.items() if k != "商業租金與活絡度"}
 
-    rf_split = RandomForestRegressor(n_estimators=200, max_depth=8, min_samples_leaf=3, random_state=42)
-    rf_split.fit(X_ml_tr, y_ml_tr)
-    pred_te = rf_split.predict(X_ml_te)
-    test_r2 = float(r2_score(y_ml_te, pred_te))
-    test_rmse = float(np.sqrt(mean_squared_error(y_ml_te, pred_te)))
+    def fit_locked_critic_and_rf(criteria_meta: list[tuple[str, str, str, str]], demand_groups: dict[str, list[str]]) -> tuple[dict[str, float], dict]:
+        crit_cols = [m[1] for m in criteria_meta]
+        X_tr = df.loc[train_idx, crit_cols].values / 100.0
+        stds = X_tr.std(axis=0)
+        corr = np.corrcoef(X_tr, rowvar=False)
+        conflict = (1.0 - corr).sum(axis=1)
+        critic_info = stds * conflict
+        w_arr = critic_info / critic_info.sum()
 
-    perm_tr = permutation_importance(
-        rf_split, X_ml_tr, y_ml_tr, n_repeats=30, random_state=42, scoring="neg_root_mean_squared_error"
-    )
-    imp_by_col = dict(zip(demand_cols, np.maximum(perm_tr.importances_mean, 0.0)))
-    pillar_raw = {g: float(sum(imp_by_col[c] for c in cols)) for g, cols in demand_groups.items()}
-    pillar_sum = sum(pillar_raw.values()) or 1.0
-    ml_pillars = sorted(
-        [{"label": g, "weight_pct": round(v / pillar_sum * 100.0, 2)} for g, v in pillar_raw.items()],
-        key=lambda x: x["weight_pct"],
-        reverse=True,
-    )
+        learned_weights_list = []
+        weight_map: dict[str, float] = {}
+        for (key, norm_col, label, direction), w in zip(criteria_meta, w_arr):
+            wf = float(w)
+            weight_map[norm_col] = wf
+            learned_weights_list.append(
+                {
+                    "key": key,
+                    "norm_col": norm_col,
+                    "label": label,
+                    "direction": direction,
+                    "weight": round(wf, 4),
+                    "weight_pct": round(wf * 100.0, 2),
+                }
+            )
+        learned_weights_list.sort(key=lambda x: x["weight"], reverse=True)
 
-    # Single locked site_score & rank (alias mcda_balanced for static choropleth reuse)
-    df["site_score"] = sum(df[col] * weight_map[col] for col in crit_cols)
+        demand_cols = [c for cols in demand_groups.values() for c in cols]
+        X_ml_tr = df.loc[train_idx, demand_cols].fillna(df.loc[train_idx, demand_cols].median())
+        y_ml_tr = df.loc[train_idx, "cvs_count_500m"].values.astype(float)
+        X_ml_te = df.loc[test_idx, demand_cols].fillna(df.loc[train_idx, demand_cols].median())
+        y_ml_te = df.loc[test_idx, "cvs_count_500m"].values.astype(float)
+
+        rf_split = RandomForestRegressor(n_estimators=200, max_depth=8, min_samples_leaf=3, random_state=42)
+        rf_split.fit(X_ml_tr, y_ml_tr)
+        pred_te = rf_split.predict(X_ml_te)
+        test_r2 = float(r2_score(y_ml_te, pred_te))
+        test_rmse = float(np.sqrt(mean_squared_error(y_ml_te, pred_te)))
+
+        perm_tr = permutation_importance(
+            rf_split, X_ml_tr, y_ml_tr, n_repeats=30, random_state=42, scoring="neg_root_mean_squared_error"
+        )
+        imp_by_col = dict(zip(demand_cols, np.maximum(perm_tr.importances_mean, 0.0)))
+        pillar_raw = {g: float(sum(imp_by_col[c] for c in cols)) for g, cols in demand_groups.items()}
+        pillar_sum = sum(pillar_raw.values()) or 1.0
+        ml_pillars = sorted(
+            [{"label": g, "weight_pct": round(v / pillar_sum * 100.0, 2)} for g, v in pillar_raw.items()],
+            key=lambda x: x["weight_pct"],
+            reverse=True,
+        )
+
+        payload = {
+            "method": "Training-Set CRITIC Objective Weighting (80/20 Train/Test Split, Zero Leakage)",
+            "train_n": int(len(train_idx)),
+            "test_n": int(len(test_idx)),
+            "random_state": 42,
+            "locked": True,
+            "weights": learned_weights_list,
+            "supervised_ml_demand_weights": {
+                "model": "RandomForest",
+                "train_n": int(len(train_idx)),
+                "test_n": int(len(test_idx)),
+                "test_r2": round(test_r2, 4),
+                "test_rmse": round(test_rmse, 3),
+                "pillars": ml_pillars,
+            },
+        }
+        return weight_map, payload
+
+    w_with_rent, lw_with_rent = fit_locked_critic_and_rf(criteria_meta_with_rent, demand_groups_with_rent)
+    w_no_rent, lw_no_rent = fit_locked_critic_and_rf(criteria_meta_no_rent, demand_groups_no_rent)
+
+    # Mode 1: With rent (6 criteria)
+    df["site_score"] = sum(df[col] * w for col, w in w_with_rent.items())
     df["mcda_balanced"] = df["site_score"]
+
+    # Mode 2: Without rent (5 criteria, zero rent distortion)
+    df["site_score_no_rent"] = sum(df[col] * w for col, w in w_no_rent.items())
+    df = df.sort_values(["site_score_no_rent", "market_gap_residual_no_rent"], ascending=[False, False]).reset_index(drop=True)
+    df["site_rank_no_rent"] = np.arange(1, len(df) + 1)
+
     df = df.sort_values(["site_score", "market_gap_residual"], ascending=[False, False]).reset_index(drop=True)
     df["site_rank"] = np.arange(1, len(df) + 1)
 
-    top10 = df.head(10)
-    top10_list = [
-        {
-            "rank": int(r["site_rank"]),
-            "li_key": str(r["li_key"]),
-            "district": str(r["行政區"]),
-            "li_name": str(r["里名"]),
-            "data_split": str(r["data_split"]),
-            "score": round(float(r["site_score"]), 2),
-            "cvs_count": int(r["cvs_count"]),
-            "cvs_count_500m": int(r["cvs_count_500m"]),
-            "bus_stop_count_500m": int(r["bus_stop_count_500m"]),
-            "school_count_500m": int(r["school_count_500m"]),
-            "est_rent_per_ping": round(float(r["est_rent_per_ping"]), 1),
-            "pop_density": round(float(r["pop_density"]), 1),
-            "nearest_mrt_station": str(r["nearest_mrt_station"]),
-            "market_gap_residual": round(float(r["market_gap_residual"]), 2),
-            "cluster_label": str(r["cluster_label"]),
-        }
-        for _, r in top10.iterrows()
-    ]
+    def build_top10(score_col: str, rank_col: str, gap_col: str) -> list[dict]:
+        top10 = df.sort_values(rank_col, ascending=True).head(10)
+        return [
+            {
+                "rank": int(r[rank_col]),
+                "li_key": str(r["li_key"]),
+                "district": str(r["行政區"]),
+                "li_name": str(r["里名"]),
+                "data_split": str(r["data_split"]),
+                "score": round(float(r[score_col]), 2),
+                "cvs_count": int(r["cvs_count"]),
+                "cvs_count_500m": int(r["cvs_count_500m"]),
+                "bus_stop_count_500m": int(r["bus_stop_count_500m"]),
+                "school_count_500m": int(r["school_count_500m"]),
+                "est_rent_per_ping": round(float(r["est_rent_per_ping"]), 1),
+                "pop_density": round(float(r["pop_density"]), 1),
+                "nearest_mrt_station": str(r["nearest_mrt_station"]),
+                "market_gap_residual": round(float(r[gap_col]), 2),
+                "cluster_label": str(r["cluster_label"]),
+            }
+            for _, r in top10.iterrows()
+        ]
+
+    top10_with_rent = build_top10("site_score", "site_rank", "market_gap_residual")
+    top10_no_rent = build_top10("site_score_no_rent", "site_rank_no_rent", "market_gap_residual_no_rent")
 
     df.to_csv(PROC_DIR / "li_spatial_features_scored.csv", index=False, encoding="utf-8-sig")
 
@@ -986,6 +1031,8 @@ def run_li_mcda_scoring(li_feat: pd.DataFrame, li_500_bench: dict, li_clusters_d
                 "data_split": str(r["data_split"]),
                 "site_rank": int(r["site_rank"]),
                 "site_score": round(float(r["site_score"]), 2),
+                "site_rank_no_rent": int(r["site_rank_no_rent"]),
+                "site_score_no_rent": round(float(r["site_score_no_rent"]), 2),
                 "centroid_lon": round(float(r["centroid_lon"]), 6),
                 "centroid_lat": round(float(r["centroid_lat"]), 6),
                 "population": int(r["population"]),
@@ -1030,6 +1077,9 @@ def run_li_mcda_scoring(li_feat: pd.DataFrame, li_500_bench: dict, li_clusters_d
                 "predicted_cvs_500m": round(float(r["predicted_cvs_500m"]), 2),
                 "market_gap_residual": round(float(r["market_gap_residual"]), 2),
                 "market_gap_zscore": round(float(r["market_gap_zscore"]), 3),
+                "predicted_cvs_500m_no_rent": round(float(r["predicted_cvs_500m_no_rent"]), 2),
+                "market_gap_residual_no_rent": round(float(r["market_gap_residual_no_rent"]), 2),
+                "market_gap_zscore_no_rent": round(float(r["market_gap_zscore_no_rent"]), 3),
                 "cluster": int(r["cluster"]),
                 "cluster_label": str(r["cluster_label"]),
                 "norm_pop_demand": round(float(r["norm_pop_demand"]), 2),
@@ -1043,23 +1093,22 @@ def run_li_mcda_scoring(li_feat: pd.DataFrame, li_500_bench: dict, li_clusters_d
         )
 
     presets_out = {
-        "learned_weights": {
-            "method": "Training-Set CRITIC Objective Weighting (80/20 Train/Test Split, Zero Leakage)",
-            "train_n": int(len(train_idx)),
-            "test_n": int(len(test_idx)),
-            "random_state": 42,
-            "locked": True,
-            "weights": learned_weights_list,
-            "supervised_ml_demand_weights": {
-                "model": "RandomForest",
-                "train_n": int(len(train_idx)),
-                "test_n": int(len(test_idx)),
-                "test_r2": round(test_r2, 4),
-                "test_rmse": round(test_rmse, 3),
-                "pillars": ml_pillars,
+        "learned_weights": lw_with_rent,
+        "top_10": top10_with_rent,
+        "modes": {
+            "with_rent": {
+                "label": "含租金權重（6 大準則）",
+                "description": "納入 135 里實價直觀＋321 里無洩漏 Ridge+RF 補值與租賃活絡度（20 項 ML 特徵）",
+                "learned_weights": lw_with_rent,
+                "top_10": top10_with_rent,
+            },
+            "without_rent": {
+                "label": "不含租金權重（5 大準則）",
+                "description": "排除稀疏租金資料以防失真，僅以 100% 全市覆蓋之人口、捷運、公車、學校與超商資料訓練（18 項 ML 特徵）",
+                "learned_weights": lw_no_rent,
+                "top_10": top10_no_rent,
             },
         },
-        "top_10": top10_list,
     }
     return presets_out, df, records
 
@@ -1085,24 +1134,35 @@ def main() -> None:
     # Check if full 456-li polygon features exist
     li_feat_path = PROC_DIR / "li_spatial_features.csv"
     li_500_summary = None
+    li_500_no_rent_summary = None
     li_in_summary = None
+    li_in_no_rent_summary = None
     li_mcda_out = None
     li_site_records = None
 
     if li_feat_path.exists():
         li_feat = pd.read_csv(li_feat_path)
         li_features = list(FEATURE_LABELS_LI.keys())
+        li_features_no_rent = list(FEATURE_LABELS_LI_NO_RENT.keys())
 
-        # Primary 456-li benchmark: 500m walking catchment CVS count (solves MAUP)
+        # Primary 456-li benchmark: 500m walking catchment CVS count (with rent vs without rent)
         li_500_bench = run_regression_benchmark(
             li_feat, li_features, "cvs_count_500m", FEATURE_LABELS_LI, "li_catchment_500m", for_li_456=True
+        )
+        li_500_bench_no_rent = run_regression_benchmark(
+            li_feat, li_features_no_rent, "cvs_count_500m", FEATURE_LABELS_LI_NO_RENT, "li_catchment_500m_no_rent", for_li_456=True
         )
         # Ablation 456-li benchmark: naive single-li polygon CVS count (demonstrates MAUP)
         li_in_bench = run_regression_benchmark(
             li_feat, li_features, "cvs_count", FEATURE_LABELS_LI, "li_in_polygon_ablation", for_li_456=True
         )
+        li_in_bench_no_rent = run_regression_benchmark(
+            li_feat, li_features_no_rent, "cvs_count", FEATURE_LABELS_LI_NO_RENT, "li_in_polygon_ablation_no_rent", for_li_456=True
+        )
 
-        li_mcda_out, li_scored_df, li_site_records = run_li_mcda_scoring(li_feat, li_500_bench, li_clusters_df)
+        li_mcda_out, li_scored_df, li_site_records = run_li_mcda_scoring(
+            li_feat, li_500_bench, li_500_bench_no_rent, li_clusters_df
+        )
 
         plot_10_li_ml_benchmark_and_ablation(li_500_bench, li_in_bench)
         plot_11_li_feature_importance_and_gaps(li_scored_df, li_500_bench)
@@ -1120,7 +1180,9 @@ def main() -> None:
                 "rent_data_confidence", "nearest_mrt_station", "nearest_mrt_exit_dist_m",
                 "nearest_mrt_growth_pct", "mrt_exits_within_500m", "mrt_ridership_within_800m",
                 "mrt_idw_accessibility", "predicted_cvs_500m", "market_gap_residual", "market_gap_zscore",
+                "predicted_cvs_500m_no_rent", "market_gap_residual_no_rent", "market_gap_zscore_no_rent",
                 "cluster", "cluster_label", "data_split", "site_rank", "site_score",
+                "site_rank_no_rent", "site_score_no_rent",
                 "norm_pop_demand", "norm_mrt_access", "norm_bus_access", "norm_school_access",
                 "norm_competition_inverse", "norm_rent_friendly", "norm_growth", "mcda_balanced",
             ]
@@ -1137,12 +1199,27 @@ def main() -> None:
             "metrics": li_500_bench["metrics"],
             "feature_importance": li_500_bench["feature_importance"],
         }
+        li_500_no_rent_summary = {
+            "dataset": li_500_bench_no_rent["dataset"],
+            "n_samples": li_500_bench_no_rent["n_samples"],
+            "target": li_500_bench_no_rent["target"],
+            "best_model": li_500_bench_no_rent["best_model"],
+            "metrics": li_500_bench_no_rent["metrics"],
+            "feature_importance": li_500_bench_no_rent["feature_importance"],
+        }
         li_in_summary = {
             "dataset": li_in_bench["dataset"],
             "n_samples": li_in_bench["n_samples"],
             "target": li_in_bench["target"],
             "best_model": li_in_bench["best_model"],
             "metrics": li_in_bench["metrics"],
+        }
+        li_in_no_rent_summary = {
+            "dataset": li_in_bench_no_rent["dataset"],
+            "n_samples": li_in_bench_no_rent["n_samples"],
+            "target": li_in_bench_no_rent["target"],
+            "best_model": li_in_bench_no_rent["best_model"],
+            "metrics": li_in_bench_no_rent["metrics"],
         }
 
         with open(WEB_DIR / "li_site_scores.json", "w", encoding="utf-8") as f:
@@ -1161,7 +1238,19 @@ def main() -> None:
             if li_500_summary
             else None
         ),
+        "li_catchment_500m_no_rent": (
+            {
+                "dataset": li_500_no_rent_summary["dataset"],
+                "n_samples": li_500_no_rent_summary["n_samples"],
+                "target": li_500_no_rent_summary["target"],
+                "best_model": li_500_no_rent_summary["best_model"],
+                "metrics": li_500_no_rent_summary["metrics"],
+            }
+            if li_500_no_rent_summary
+            else None
+        ),
         "li_in_polygon_ablation": li_in_summary,
+        "li_in_polygon_ablation_no_rent": li_in_no_rent_summary,
         "mrt_catchment_500m": {
             "dataset": mrt_bench["dataset"],
             "n_samples": mrt_bench["n_samples"],
@@ -1174,6 +1263,11 @@ def main() -> None:
         "li_catchment_500m": (
             {"model": li_500_summary["best_model"], "features": li_500_summary["feature_importance"]}
             if li_500_summary
+            else None
+        ),
+        "li_catchment_500m_no_rent": (
+            {"model": li_500_no_rent_summary["best_model"], "features": li_500_no_rent_summary["feature_importance"]}
+            if li_500_no_rent_summary
             else None
         ),
         "mrt_catchment_500m": {
@@ -1220,18 +1314,38 @@ def main() -> None:
                 f"    {r['district']}{r['li_name']}: actual500m={r['cvs_count_500m']}, pred={r['predicted_cvs_500m']:.1f}, "
                 f"gap={r['market_gap_residual']:+.1f}, nearestMRT={r['nearest_mrt_station']}"
             )
-        print("  - Training-Set CRITIC Locked Weights (80/20 split):")
-        lw = li_mcda_out["learned_weights"]
+        print("  - Training-Set CRITIC Locked Weights (WITH RENT, 6 criteria):")
+        lw = li_mcda_out["modes"]["with_rent"]["learned_weights"]
         for w in lw["weights"]:
             print(f"    {w['label']:10s}: {w['weight_pct']:5.2f}%")
         sup = lw["supervised_ml_demand_weights"]
-        print(f"  - Supervised RF Train/Test Verification (n_train={sup['train_n']}, n_test={sup['test_n']}): Test R2={sup['test_r2']:.4f}, RMSE={sup['test_rmse']:.3f}")
-        print("  - Top 5 Site Scores (Locked Train-Set Weights):")
-        for r in li_mcda_out["top_10"][:5]:
+        print(f"  - Supervised RF Verification (WITH RENT): Test R2={sup['test_r2']:.4f}, RMSE={sup['test_rmse']:.3f}")
+        print("  - Top 5 Site Scores (WITH RENT):")
+        for r in li_mcda_out["modes"]["with_rent"]["top_10"][:5]:
             print(
                 f"    #{r['rank']} {r['district']}{r['li_name']} [{r['data_split']}]: score={r['score']:.2f}, "
                 f"cvs500m={r['cvs_count_500m']}, bus500m={r['bus_stop_count_500m']}, "
                 f"schools={r['school_count_500m']}, rent={r['est_rent_per_ping']:.0f}"
+            )
+        if li_500_no_rent_summary is not None:
+            print(f"  - 456-Li Primary WITHOUT RENT (18 features) best model: {li_500_no_rent_summary['best_model']}")
+            for m in li_500_no_rent_summary["metrics"][:3]:
+                print(
+                    f"    {m['model']:22s} | CV R2={m['r2_cv_mean']:+.3f} (±{m['r2_cv_std']:.3f}) "
+                    f"| RMSE={m['rmse_cv_mean']:.2f} | MAE={m['mae_cv_mean']:.2f} | OOF MAPE={m['oof_mape_pct']:.1f}%"
+                )
+        print("  - Training-Set CRITIC Locked Weights (WITHOUT RENT, 5 criteria):")
+        lw_nr = li_mcda_out["modes"]["without_rent"]["learned_weights"]
+        for w in lw_nr["weights"]:
+            print(f"    {w['label']:10s}: {w['weight_pct']:5.2f}%")
+        sup_nr = lw_nr["supervised_ml_demand_weights"]
+        print(f"  - Supervised RF Verification (WITHOUT RENT): Test R2={sup_nr['test_r2']:.4f}, RMSE={sup_nr['test_rmse']:.3f}")
+        print("  - Top 5 Site Scores (WITHOUT RENT):")
+        for r in li_mcda_out["modes"]["without_rent"]["top_10"][:5]:
+            print(
+                f"    #{r['rank']} {r['district']}{r['li_name']} [{r['data_split']}]: score={r['score']:.2f}, "
+                f"cvs500m={r['cvs_count_500m']}, bus500m={r['bus_stop_count_500m']}, "
+                f"schools={r['school_count_500m']}"
             )
     print(f"  - K-Means (k={kmeans_out['chosen_k']}) clusters:")
     for cp in kmeans_out["cluster_profiles"]:

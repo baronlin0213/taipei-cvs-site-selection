@@ -11,8 +11,28 @@
   const BRAND_COLORS = ["#e11d48", "#0284c7", "#d97706", "#64748b"];
   const SCHOOL_TYPE_COLORS = ["#2563eb", "#0891b2", "#7c3aed", "#ec4899", "#0f766e"];
 
-  function getLockedScoredLis(liRows) {
-    const sorted = [...liRows].sort((a, b) => {
+  function getLockedScoredLis(liRows, includeRent = true) {
+    const projected = liRows.map((row) => {
+      if (includeRent) {
+        return {
+          ...row,
+          site_score: row.site_score,
+          site_rank: row.site_rank,
+          predicted_cvs_500m: row.predicted_cvs_500m,
+          market_gap_residual: row.market_gap_residual,
+          market_gap_zscore: row.market_gap_zscore,
+        };
+      }
+      return {
+        ...row,
+        site_score: row.site_score_no_rent != null ? row.site_score_no_rent : row.site_score,
+        site_rank: row.site_rank_no_rent != null ? row.site_rank_no_rent : row.site_rank,
+        predicted_cvs_500m: row.predicted_cvs_500m_no_rent != null ? row.predicted_cvs_500m_no_rent : row.predicted_cvs_500m,
+        market_gap_residual: row.market_gap_residual_no_rent != null ? row.market_gap_residual_no_rent : row.market_gap_residual,
+        market_gap_zscore: row.market_gap_zscore_no_rent != null ? row.market_gap_zscore_no_rent : row.market_gap_zscore,
+      };
+    });
+    const sorted = projected.sort((a, b) => {
       if (a.site_rank !== b.site_rank) return a.site_rank - b.site_rank;
       return b.site_score - a.site_score;
     });
