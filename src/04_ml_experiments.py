@@ -42,6 +42,7 @@ FEATURE_LABELS_MRT = {
     "nearest_mrt_dist_m": "最近捷運站距(m)",
     "mrt_neighbors_1500m": "1.5km鄰近站數",
     "school_count_500m": "500m各級學校數",
+    "bus_stop_count_500m": "500m公車站牌數",
     "log_est_rent_per_ping": "周邊店面租金(對數)",
     "rent_tx_count": "站點租賃交易量",
     "district_pop_density": "行政區人口密度",
@@ -61,6 +62,8 @@ FEATURE_LABELS_LI = {
     "core_pop_500m": "500m周邊核心人口",
     "school_count_500m": "500m各級學校數",
     "log_nearest_school_dist": "最近學校距(對數)",
+    "bus_stop_count_500m": "500m公車站牌數",
+    "log_nearest_bus_dist": "最近公車站距(對數)",
     "log_est_rent_per_ping": "估算店面租金(對數)",
     "rent_tx_count_800m": "800m租賃交易量",
     "log_nearest_mrt_dist": "最近捷運出口距(對數)",
@@ -583,6 +586,7 @@ def run_mcda_scoring(mrt_df: pd.DataFrame, mrt_bench: dict) -> tuple[dict, list[
                 "avg_growth_rate_pct": round(float(r["avg_growth_rate_pct"]), 2),
                 "exit_count": int(r["exit_count"]),
                 "school_count_500m": int(r["school_count_500m"]) if "school_count_500m" in r else 0,
+                "bus_stop_count_500m": int(r["bus_stop_count_500m"]) if "bus_stop_count_500m" in r else 0,
                 "rent_tx_count": int(r["rent_tx_count"]) if "rent_tx_count" in r else 0,
                 "avg_rent_ping": round(float(r["avg_rent_ping"]), 1) if ("avg_rent_ping" in r and pd.notna(r["avg_rent_ping"])) else None,
                 "median_rent_ping": round(float(r["median_rent_ping"]), 1) if ("median_rent_ping" in r and pd.notna(r["median_rent_ping"])) else None,
@@ -857,12 +861,16 @@ def run_li_mcda_scoring(li_feat: pd.DataFrame, li_500_bench: dict, li_clusters_d
     df.loc[train_idx, "data_split"] = "train"
     tr = df.loc[train_idx]
 
-    # Normalize all 5 criteria strictly using training-set Min-Max bounds
+    # Normalize all 6 criteria strictly using training-set Min-Max bounds
     df["norm_pop_demand"] = (
         mm_fit_transform(tr["pop_density"], df["pop_density"]) * 0.5
         + mm_fit_transform(tr["core_pop_500m"], df["core_pop_500m"]) * 0.5
     )
     df["norm_mrt_access"] = mm_fit_transform(tr["log_mrt_idw"], df["log_mrt_idw"])
+    df["norm_bus_access"] = (
+        mm_fit_transform(tr["bus_stop_count_500m"], df["bus_stop_count_500m"]) * 0.7
+        + mm_fit_transform(tr["log_nearest_bus_dist"], df["log_nearest_bus_dist"], invert=True) * 0.3
+    )
     df["norm_school_access"] = (
         mm_fit_transform(tr["school_count_500m"], df["school_count_500m"]) * 0.6
         + mm_fit_transform(tr["log_nearest_school_dist"], df["log_nearest_school_dist"], invert=True) * 0.4
@@ -874,6 +882,7 @@ def run_li_mcda_scoring(li_feat: pd.DataFrame, li_500_bench: dict, li_clusters_d
     criteria_meta = [
         ("competition_inverse", "norm_competition_inverse", "避開競品飽和度", "負向指標（500m 門市越少分數越高）"),
         ("mrt_access", "norm_mrt_access", "捷運交通可及性", "正向指標（捷運 IDW 人流加權越高越高）"),
+        ("bus_access", "norm_bus_access", "公車路網可及性", "正向指標（500m 公車站牌數與最近站距）"),
         ("rent_friendly", "norm_rent_friendly", "租金成本友善度", "負向指標（估算單坪租金越低越高）"),
         ("pop_demand", "norm_pop_demand", "人口與核心客群", "正向指標（人口密度與 500m 核心客群）"),
         ("school_access", "norm_school_access", "學區穩定客源", "正向指標（500m 學校數與最近距離）"),
@@ -908,6 +917,7 @@ def run_li_mcda_scoring(li_feat: pd.DataFrame, li_500_bench: dict, li_clusters_d
     # Secondary verification: Supervised RF Demand Pillar Weights fit strictly on train_idx
     demand_groups = {
         "捷運交通可及性": ["log_mrt_idw", "mrt_ridership_within_800m", "log_nearest_mrt_dist", "mrt_exits_within_500m", "dist_to_taipei_main_m"],
+        "公車路網可及性": ["bus_stop_count_500m", "log_nearest_bus_dist"],
         "人口與核心客群": ["pop_density", "population", "area_km2", "pop_500m", "core_pop_500m", "core_15_64_ratio", "young_adult_ratio", "senior_ratio", "mean_age"],
         "商業租金與活絡度": ["rent_tx_count_800m", "log_est_rent_per_ping"],
         "學區穩定客源": ["school_count_500m", "log_nearest_school_dist"],
@@ -953,6 +963,7 @@ def run_li_mcda_scoring(li_feat: pd.DataFrame, li_500_bench: dict, li_clusters_d
             "score": round(float(r["site_score"]), 2),
             "cvs_count": int(r["cvs_count"]),
             "cvs_count_500m": int(r["cvs_count_500m"]),
+            "bus_stop_count_500m": int(r["bus_stop_count_500m"]),
             "school_count_500m": int(r["school_count_500m"]),
             "est_rent_per_ping": round(float(r["est_rent_per_ping"]), 1),
             "pop_density": round(float(r["pop_density"]), 1),
@@ -1000,6 +1011,9 @@ def run_li_mcda_scoring(li_feat: pd.DataFrame, li_500_bench: dict, li_clusters_d
                 "school_count": int(r["school_count"]),
                 "school_count_500m": int(r["school_count_500m"]),
                 "nearest_school_dist_m": round(float(r["nearest_school_dist_m"]), 1),
+                "bus_stop_count": int(r["bus_stop_count"]),
+                "bus_stop_count_500m": int(r["bus_stop_count_500m"]),
+                "nearest_bus_dist_m": round(float(r["nearest_bus_dist_m"]), 1),
                 "est_rent_per_ping": round(float(r["est_rent_per_ping"]), 1),
                 "rent_tx_count_800m": int(r["rent_tx_count_800m"]),
                 "nearest_rent_dist_m": round(float(r["nearest_rent_dist_m"]), 1),
@@ -1018,6 +1032,7 @@ def run_li_mcda_scoring(li_feat: pd.DataFrame, li_500_bench: dict, li_clusters_d
                 "cluster_label": str(r["cluster_label"]),
                 "norm_pop_demand": round(float(r["norm_pop_demand"]), 2),
                 "norm_mrt_access": round(float(r["norm_mrt_access"]), 2),
+                "norm_bus_access": round(float(r["norm_bus_access"]), 2),
                 "norm_school_access": round(float(r["norm_school_access"]), 2),
                 "norm_competition_inverse": round(float(r["norm_competition_inverse"]), 2),
                 "norm_rent_friendly": round(float(r["norm_rent_friendly"]), 2),
@@ -1098,12 +1113,13 @@ def main() -> None:
                 "li_key", "core_15_64", "core_15_64_ratio", "young_adult_ratio", "senior_ratio", "mean_age",
                 "pop_500m", "core_pop_500m", "cvs_count", "cvs_count_500m", "cvs_711_500m", "cvs_family_500m",
                 "cvs_hilife_500m", "suspect_coord_ratio_500m", "school_count", "school_count_500m",
-                "nearest_school_dist_m", "est_rent_per_ping", "rent_tx_count_800m", "nearest_rent_dist_m",
+                "nearest_school_dist_m", "bus_stop_count", "bus_stop_count_500m", "nearest_bus_dist_m",
+                "est_rent_per_ping", "rent_tx_count_800m", "nearest_rent_dist_m",
                 "rent_data_confidence", "nearest_mrt_station", "nearest_mrt_exit_dist_m",
                 "nearest_mrt_growth_pct", "mrt_exits_within_500m", "mrt_ridership_within_800m",
                 "mrt_idw_accessibility", "predicted_cvs_500m", "market_gap_residual", "market_gap_zscore",
                 "cluster", "cluster_label", "data_split", "site_rank", "site_score",
-                "norm_pop_demand", "norm_mrt_access", "norm_school_access",
+                "norm_pop_demand", "norm_mrt_access", "norm_bus_access", "norm_school_access",
                 "norm_competition_inverse", "norm_rent_friendly", "norm_growth", "mcda_balanced",
             ]
             geo_scored = base_geo.merge(li_scored_df[geo_cols], on="li_key", how="inner")
@@ -1212,7 +1228,8 @@ def main() -> None:
         for r in li_mcda_out["top_10"][:5]:
             print(
                 f"    #{r['rank']} {r['district']}{r['li_name']} [{r['data_split']}]: score={r['score']:.2f}, "
-                f"cvs500m={r['cvs_count_500m']}, schools={r['school_count_500m']}, rent={r['est_rent_per_ping']:.0f}"
+                f"cvs500m={r['cvs_count_500m']}, bus500m={r['bus_stop_count_500m']}, "
+                f"schools={r['school_count_500m']}, rent={r['est_rent_per_ping']:.0f}"
             )
     print(f"  - K-Means (k={kmeans_out['chosen_k']}) clusters:")
     for cp in kmeans_out["cluster_profiles"]:

@@ -617,6 +617,94 @@ def clean_commercial_rent(
     return df, audit
 
 
+def clean_bus_stops(
+    taipei_districts: list[str],
+    li_gdf_3826: gpd.GeoDataFrame | None,
+) -> tuple[pd.DataFrame, dict]:
+    raw = read_csv_auto(RAW_DIR / "bus_stops.csv")
+    raw_count = len(raw)
+
+    df = raw.rename(
+        columns={
+            "BSM_BUSSTO": "stop_id",
+            "BSM_CHINES": "stop_name",
+        }
+    ).copy()
+    df["stop_name"] = df["stop_name"].astype(str).str.strip()
+    df["lon"] = pd.to_numeric(df["lon"], errors="coerce")
+    df["lat"] = pd.to_numeric(df["lat"], errors="coerce")
+    df = df.dropna(subset=["stop_id", "lon", "lat"]).drop_duplicates(subset=["stop_id"], keep="first").reset_index(drop=True)
+    df["stop_id"] = df["stop_id"].astype(int)
+
+    gdf = gpd.GeoDataFrame(
+        df,
+        geometry=[Point(xy) for xy in zip(df["lon"], df["lat"])],
+        crs="EPSG:4326",
+    ).to_crs("EPSG:3826")
+    df["x_3826"] = gdf.geometry.x.values
+    df["y_3826"] = gdf.geometry.y.values
+
+    df["district"] = ""
+    df["li_name"] = ""
+    df["in_taipei_polygon"] = False
+    df["border_snapped"] = False
+
+    if li_gdf_3826 is not None:
+        sjoined = gpd.sjoin(gdf, li_gdf_3826[["行政區", "里名", "geometry"]], how="left", predicate="within")
+        sjoined = sjoined[~sjoined.index.duplicated(keep="first")]
+        matched_mask = sjoined["行政區"].notna()
+        matched_idx = sjoined.index[matched_mask]
+        df.loc[matched_idx, "district"] = sjoined.loc[matched_idx, "行政區"].astype(str).values
+        df.loc[matched_idx, "li_name"] = sjoined.loc[matched_idx, "里名"].astype(str).values
+        df.loc[matched_idx, "in_taipei_polygon"] = True
+
+        unmatched_mask = ~df["in_taipei_polygon"]
+        if unmatched_mask.any():
+            unmatched_gdf = gdf.loc[unmatched_mask]
+            snapped = gpd.sjoin_nearest(
+                unmatched_gdf,
+                li_gdf_3826[["行政區", "里名", "geometry"]],
+                how="left",
+                max_distance=50.0,
+                distance_col="_dist_m",
+            )
+            snapped = snapped[~snapped.index.duplicated(keep="first")]
+            snap_ok = snapped["行政區"].notna()
+            snap_idx = snapped.index[snap_ok]
+            df.loc[snap_idx, "district"] = snapped.loc[snap_idx, "行政區"].astype(str).values
+            df.loc[snap_idx, "li_name"] = snapped.loc[snap_idx, "里名"].astype(str).values
+            df.loc[snap_idx, "in_taipei_polygon"] = True
+            df.loc[snap_idx, "border_snapped"] = True
+    else:
+        df["in_taipei_polygon"] = True
+
+    df["li_key"] = np.where(df["in_taipei_polygon"], df["district"] + "_" + df["li_name"], "")
+    df.to_csv(CLEAN_DIR / "bus_stops_clean.csv", index=False, encoding="utf-8-sig")
+
+    valid = df[df["in_taipei_polygon"]].copy()
+    vc = valid["district"].value_counts().to_dict()
+    district_counts = {d: int(vc.get(d, 0)) for d in sorted(taipei_districts)}
+    snapped_df = df[df["border_snapped"]]
+    snapped_examples = [
+        {"stop_id": int(r["stop_id"]), "stop_name": str(r["stop_name"]), "district": str(r["district"]), "li_name": str(r["li_name"])}
+        for _, r in snapped_df.iterrows()
+    ]
+
+    audit = {
+        "raw_rows": int(raw_count),
+        "cleaned_rows": int(len(df)),
+        "in_taipei_count": int(valid.shape[0]),
+        "border_snapped_count": int(df["border_snapped"].sum()),
+        "border_snapped_examples": snapped_examples,
+        "outside_taipei_count": int((~df["in_taipei_polygon"]).sum()),
+        "unique_stop_names": int(valid["stop_name"].nunique()),
+        "unique_coords": int(valid.drop_duplicates(["lon", "lat"]).shape[0]),
+        "district_counts": district_counts,
+        "note": "含台北市公車站牌點位（BSM_BUSSTO/BSM_CHINES），與里界誤差 <=50m 之邊界站牌採最近鄰歸戶。",
+    }
+    return df, audit
+
+
 def main() -> None:
     CLEAN_DIR.mkdir(parents=True, exist_ok=True)
     li_df, li_audit = clean_li_demographics()
@@ -627,6 +715,7 @@ def main() -> None:
     cvs_df, cvs_audit = clean_cvs_stores(li_gdf_3826)
     schools_df, schools_audit = clean_schools(li_gdf_3826)
     rent_df, rent_audit = clean_commercial_rent(taipei_districts, li_gdf_3826)
+    bus_df, bus_audit = clean_bus_stops(taipei_districts, li_gdf_3826)
 
     audit_all = sanitize_json(
         {
@@ -635,6 +724,7 @@ def main() -> None:
             "cvs_stores": cvs_audit,
             "schools": schools_audit,
             "commercial_rent": rent_audit,
+            "bus_stops": bus_audit,
         }
     )
     audit_path = CLEAN_DIR / "data_quality_audit.json"
@@ -668,6 +758,11 @@ def main() -> None:
         f"  - Commercial rent: {len(rent_df)} rows ({rent_audit['valid_in_taipei']} valid in Taipei, "
         f"{rent_audit['outlier_count']} outlier excluded; median={rent_audit['rent_per_ping_median']:,.1f} 元/坪; "
         f"zero-sample districts={rent_audit['zero_sample_districts']})"
+    )
+    print(
+        f"  - Bus stops: {len(bus_df)} rows ({bus_audit['in_taipei_count']} in Taipei, "
+        f"border_snapped={bus_audit['border_snapped_count']}, outside={bus_audit['outside_taipei_count']}; "
+        f"unique_names={bus_audit['unique_stop_names']})"
     )
     print(f"  - Saved audit JSON: {audit_path}")
 

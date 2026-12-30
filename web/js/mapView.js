@@ -10,6 +10,7 @@
   let cvsLayerGroup = null;
   let schoolsLayerGroup = null;
   let rentLayerGroup = null;
+  let busLayerGroup = null;
   let pointCanvasRenderer = null;
   let layerByLiKey = new Map();
   let mrtMarkerByName = new Map();
@@ -30,7 +31,7 @@
       .replace(/"/g, "&quot;");
   }
 
-  function init(geojsonData, mrtData, cvsData, schoolsData, rentData, callbacks) {
+  function init(geojsonData, mrtData, cvsData, schoolsData, rentData, busData, callbacks) {
     const mcda = window.TaipeiCVS.mcda;
 
     map = L.map("leaflet-map", {
@@ -102,8 +103,9 @@
             `<strong>${escapeHtml(row.district)} ${escapeHtml(row.li_name)}</strong> (${row.data_split === "train" ? "訓練集" : "測試集"})`,
             `綜合評分：<b>${formatNumber(row.site_score, 2)}</b>（第 ${row.site_rank} 名）`,
             `500m門市：${row.cvs_count_500m}｜預測：${formatNumber(row.predicted_cvs_500m, 1)}（缺口 ${gapSign}${formatNumber(row.market_gap_residual, 1)}）`,
-            `500m學校：${row.school_count_500m} 所｜估算租金：${formatNumber(row.est_rent_per_ping, 0)} 元/坪`,
-            `客群：${escapeHtml(row.cluster_label)}｜最近捷運：${escapeHtml(row.nearest_mrt_station)}`,
+            `500m公車：${row.bus_stop_count_500m} 處｜500m學校：${row.school_count_500m} 所`,
+            `估算租金：${formatNumber(row.est_rent_per_ping, 0)} 元/坪｜客群：${escapeHtml(row.cluster_label)}`,
+            `最近捷運：${escapeHtml(row.nearest_mrt_station)}`,
           ].join("<br/>");
           layer.bindTooltip(html, { className: "li-tooltip", sticky: true, direction: "top" }).openTooltip();
         });
@@ -144,7 +146,7 @@
         `<strong>捷運 ${escapeHtml(st.station_name)}站</strong>（${escapeHtml(st.district)}）<br/>`,
         `日均進出：<b>${formatNumber(st.daily_ridership, 0)}</b> 人次<br/>`,
         `年均成長率：<b>${st.avg_growth_rate_pct > 0 ? "+" : ""}${formatNumber(st.avg_growth_rate_pct, 2)}%</b><br/>`,
-        `出入口數：${st.exit_count} 處｜500m 學校：${st.school_count_500m || 0} 所<br/>`,
+        `出入口數：${st.exit_count} 處｜500m 公車：${st.bus_stop_count_500m || 0} 處｜500m 學校：${st.school_count_500m || 0} 所<br/>`,
         `周邊租金：${rentText}<br/>`,
         `500m 門市 / 預測：${st.cvs_count_500m} / ${formatNumber(st.predicted_cvs_500m, 1)}（缺口 ${gapSign}${formatNumber(st.market_gap_residual, 1)}）`,
         `</div>`,
@@ -233,6 +235,26 @@
       );
       marker.addTo(rentLayerGroup);
     });
+
+    // Taipei bus stops 3,407 points overlay (Canvas rendered for smoothness)
+    busLayerGroup = L.layerGroup();
+    (busData && busData.points ? busData.points : []).forEach((pt) => {
+      const [lon, lat, stopId, district, name] = pt;
+      const marker = L.circleMarker([lat, lon], {
+        renderer: pointCanvasRenderer,
+        radius: 2.3,
+        fillColor: "#0284c7",
+        color: "#ffffff",
+        weight: 0.4,
+        fillOpacity: 0.78,
+      });
+      marker.bindPopup(
+        `<div style="font-size:12px;line-height:1.45;min-width:165px">` +
+          `<strong>公車站牌：${escapeHtml(name)}</strong><br/>` +
+          `站牌代碼：${escapeHtml(stopId)}｜${escapeHtml(district)}</div>`
+      );
+      marker.addTo(busLayerGroup);
+    });
   }
 
   function getFillColor(row, colorMode) {
@@ -240,6 +262,7 @@
     if (colorMode === "gap") return mcda.getGapColor(row.market_gap_residual);
     if (colorMode === "rent") return mcda.getRentColor(row.est_rent_per_ping);
     if (colorMode === "schools") return mcda.getSchoolColor(row.school_count_500m);
+    if (colorMode === "bus") return mcda.getBusColor(row.bus_stop_count_500m);
     if (colorMode === "cluster") return mcda.getClusterColor(row.cluster);
     if (colorMode === "cvs_density") return mcda.getCvsDensityColor(row.cvs_count_500m);
     if (colorMode === "pop_density") return mcda.getPopDensityColor(row.pop_density);
@@ -290,11 +313,12 @@
     }
   }
 
-  function setOverlays(showMrt, showCvs, showSchools, showRent) {
+  function setOverlays(showMrt, showCvs, showSchools, showRent, showBus) {
     toggleLayerGroup(mrtLayerGroup, showMrt);
     toggleLayerGroup(cvsLayerGroup, showCvs);
     toggleLayerGroup(schoolsLayerGroup, showSchools);
     toggleLayerGroup(rentLayerGroup, showRent);
+    toggleLayerGroup(busLayerGroup, showBus);
   }
 
   function updateLegend(colorMode, clusterProfiles) {
@@ -342,6 +366,16 @@
         `<div class="legend-row"><span class="legend-swatch" style="background:#c4b5fd"></span><span>2 所</span></div>`,
         `<div class="legend-row"><span class="legend-swatch" style="background:#e0e7ff"></span><span>1 所</span></div>`,
         `<div class="legend-row"><span class="legend-swatch" style="background:#f8fafc"></span><span>0 所</span></div>`,
+      ].join("");
+    } else if (colorMode === "bus") {
+      html = [
+        `<div class="legend-title">500m 公車站牌數 (處)</div>`,
+        `<div class="legend-row"><span class="legend-swatch" style="background:#0c4a6e"></span><span>&ge; 32 處</span></div>`,
+        `<div class="legend-row"><span class="legend-swatch" style="background:#0369a1"></span><span>25 – 31 處</span></div>`,
+        `<div class="legend-row"><span class="legend-swatch" style="background:#0284c7"></span><span>18 – 24 處</span></div>`,
+        `<div class="legend-row"><span class="legend-swatch" style="background:#38bdf8"></span><span>12 – 17 處</span></div>`,
+        `<div class="legend-row"><span class="legend-swatch" style="background:#bae6fd"></span><span>6 – 11 處</span></div>`,
+        `<div class="legend-row"><span class="legend-swatch" style="background:#f1f5f9"></span><span>0 – 5 處</span></div>`,
       ].join("");
     } else if (colorMode === "cluster") {
       const rows = (clusterProfiles || []).map((p) => {

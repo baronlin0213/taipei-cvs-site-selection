@@ -231,12 +231,45 @@
     "rent_per_ping_min": 522.3,
     "rent_per_ping_max": 13530.6
   },
+  "bus_stops": {
+    "raw_rows": 3407,
+    "cleaned_rows": 3407,
+    "in_taipei_count": 3407,
+    "border_snapped_count": 1,
+    "border_snapped_examples": [
+      {
+        "stop_id": 5002,
+        "stop_name": "富德里",
+        "district": "文山區",
+        "li_name": "萬興里"
+      }
+    ],
+    "outside_taipei_count": 0,
+    "unique_stop_names": 1811,
+    "unique_coords": 3396,
+    "district_counts": {
+      "中山區": 289,
+      "中正區": 224,
+      "信義區": 208,
+      "內湖區": 317,
+      "北投區": 463,
+      "南港區": 224,
+      "士林區": 610,
+      "大同區": 132,
+      "大安區": 254,
+      "文山區": 379,
+      "松山區": 158,
+      "萬華區": 149
+    },
+    "note": "含台北市公車站牌點位（BSM_BUSSTO/BSM_CHINES），與里界誤差 <=50m 之邊界站牌採最近鄰歸戶。"
+  },
   "spatial_mode_status": {
     "li_polygon_mode_active": true,
     "li_polygon_file": "C:\\Users\\User\\.gemini\\antigravity\\scratch\\taipei-cvs-site-selection\\data\\raw\\taipei_li\\G97_A_CAVLGE_P.shp",
     "mrt_stations_processed": 73,
     "li_demographics_count": 456,
     "schools_count": 283,
+    "bus_stops_count": 3407,
     "valid_rent_count": 272,
     "unmatched_cvs_outliers": [],
     "unmatched_rent_outliers": [
@@ -258,10 +291,5 @@
     "previous_suspect_pct": 69.27,
     "previous_outliers": 1
   },
-  "excluded_datasets": [
-    {
-      "name": "公車站牌資料",
-      "reason": "依專題團隊決策暫不納入，改以台北捷運 73 站與 278 處出入口作為主要大眾運輸可及性指標。"
-    }
-  ]
+  "excluded_datasets": []
 }

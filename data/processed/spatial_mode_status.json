@@ -4,6 +4,7 @@
   "mrt_stations_processed": 73,
   "li_demographics_count": 456,
   "schools_count": 283,
+  "bus_stops_count": 3407,
   "valid_rent_count": 272,
   "unmatched_cvs_outliers": [],
   "unmatched_rent_outliers": [

@@ -24,13 +24,14 @@
     charts.radar = new Chart(canvas, {
       type: "radar",
       data: {
-        labels: ["人口需求", "捷運可及", "學區客源", "避開競品", "租金友善"],
+        labels: ["人口需求", "捷運可及", "公車路網", "學區客源", "避開競品", "租金友善"],
         datasets: [
           {
             label: `${row.district}${row.li_name}`,
             data: [
               row.norm_pop_demand,
               row.norm_mrt_access,
+              row.norm_bus_access,
               row.norm_school_access,
               row.norm_competition_inverse,
               row.norm_rent_friendly,
@@ -47,6 +48,7 @@
             data: [
               cityAvg.norm_pop_demand,
               cityAvg.norm_mrt_access,
+              cityAvg.norm_bus_access,
               cityAvg.norm_school_access,
               cityAvg.norm_competition_inverse,
               cityAvg.norm_rent_friendly,

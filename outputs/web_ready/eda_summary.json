@@ -426,5 +426,24 @@
       "median_rent_ping": null,
       "mean_rent_ping": null
     }
-  ]
+  ],
+  "bus_stops_summary": {
+    "total_stops": 3407,
+    "unique_names": 1811,
+    "district_counts": {
+      "士林區": 610,
+      "北投區": 463,
+      "文山區": 379,
+      "內湖區": 317,
+      "中山區": 289,
+      "大安區": 254,
+      "中正區": 224,
+      "南港區": 224,
+      "信義區": 208,
+      "松山區": 158,
+      "萬華區": 149,
+      "大同區": 132
+    },
+    "bus_500m_vs_cvs500m_pearson_r": 0.7107
+  }
 }

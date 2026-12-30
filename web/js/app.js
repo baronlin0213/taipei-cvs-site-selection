@@ -8,6 +8,7 @@
     cvsPoints: "data/cvs_stores_points.json",
     schoolsPoints: "data/schools_points.json",
     rentPoints: "data/commercial_rent_points.json",
+    busPoints: "data/bus_stops_points.json",
     modelMetrics: "data/model_metrics.json",
     featureImportance: "data/feature_importance.json",
     liClusters: "data/li_clusters.json",
@@ -26,6 +27,7 @@
     showCvs: false,
     showSchools: false,
     showRent: false,
+    showBus: false,
     selectedLiKey: null,
     scoredLis: [],
     filteredLis: [],
@@ -34,6 +36,7 @@
     cityAvg: {
       norm_pop_demand: 50,
       norm_mrt_access: 50,
+      norm_bus_access: 50,
       norm_school_access: 50,
       norm_competition_inverse: 50,
       norm_rent_friendly: 50,
@@ -80,6 +83,7 @@
     const keys = [
       "norm_pop_demand",
       "norm_mrt_access",
+      "norm_bus_access",
       "norm_school_access",
       "norm_competition_inverse",
       "norm_rent_friendly",
@@ -232,22 +236,26 @@
     const toggleCvs = document.getElementById("toggle-cvs");
     const toggleSchools = document.getElementById("toggle-schools");
     const toggleRent = document.getElementById("toggle-rent");
+    const toggleBus = document.getElementById("toggle-bus");
     const syncOverlays = () => {
       state.showMrt = toggleMrt.checked;
       state.showCvs = toggleCvs.checked;
       state.showSchools = toggleSchools.checked;
       state.showRent = toggleRent.checked;
+      state.showBus = toggleBus.checked;
       window.TaipeiCVS.mapView.setOverlays(
         state.showMrt,
         state.showCvs,
         state.showSchools,
-        state.showRent
+        state.showRent,
+        state.showBus
       );
     };
     toggleMrt.addEventListener("change", syncOverlays);
     toggleCvs.addEventListener("change", syncOverlays);
     toggleSchools.addEventListener("change", syncOverlays);
     toggleRent.addEventListener("change", syncOverlays);
+    toggleBus.addEventListener("change", syncOverlays);
 
     document.getElementById("btn-fit-taipei").addEventListener("click", () => {
       window.TaipeiCVS.mapView.fitTaipei();
@@ -309,6 +317,8 @@
       ["里內 / 500m 門市", `${row.cvs_count} 家 / ${row.cvs_count_500m} 家`],
       ["ML 預測 / 缺口", `${fmt(row.predicted_cvs_500m, 1)} / <span class="${gapColor}">${gapSign}${fmt(row.market_gap_residual, 1)}</span>`],
       ["里內 / 500m 學校", `${row.school_count} 所 / ${row.school_count_500m} 所`],
+      ["里內 / 500m 公車站", `${row.bus_stop_count} 處 / ${row.bus_stop_count_500m} 處`],
+      ["最近公車站距離", `${fmt(row.nearest_bus_dist_m, 0)} m`],
       ["估算租金 / 信心", `${fmt(row.est_rent_per_ping, 0)} 元/坪 · ${escapeHtml(row.rent_data_confidence)}`],
       ["800m 捷運日均人流", `${fmt(row.mrt_ridership_within_800m, 0)} 人`],
       ["最近捷運站年增率", `${row.nearest_mrt_growth_pct > 0 ? "+" : ""}${fmt(row.nearest_mrt_growth_pct, 2)}%`],
@@ -399,7 +409,7 @@
     document.getElementById("ml-kpi-maup-gain").textContent = `~${ratio}x`;
 
     document.getElementById("ml-table-dataset-badge").textContent = isLi ? "456 里主模型" : "73 捷運站輔模型";
-    document.getElementById("fi-subtitle").textContent = `模型：${fi.model}（含學校數與店面租金特徵，以 RMSE 增幅衡量）`;
+    document.getElementById("fi-subtitle").textContent = `模型：${fi.model}（含公車站牌、學校數與店面租金特徵，以 RMSE 增幅衡量）`;
     document.getElementById("gap-col-name").textContent = isLi ? "里別" : "捷運站";
     document.getElementById("sat-col-name").textContent = isLi ? "里別" : "捷運站";
 
@@ -602,8 +612,10 @@
   function renderEdaTab() {
     const cvs = data.audit.cvs_stores;
     const sch = data.audit.schools || {};
+    const bus = data.audit.bus_stops || {};
     const rent = data.audit.commercial_rent || {};
     const eda = data.edaSummary;
+    const busSummary = eda.bus_stops_summary || {};
     const sp = data.audit.spatial_mode_status || {};
     const rentOutliers = sp.unmatched_rent_outliers || rent.outliers || [];
     const excluded = data.audit.excluded_datasets || [];
@@ -649,6 +661,7 @@
           <h4>新增維度與研究限制揭露</h4>
           <ul>
             <li><strong>283 所各級學校</strong>：100% 落於台北市內（地址比對分數中位數 100），涵蓋國小、國中、高中職、特教與市立大專（不含公私立一般大學）。</li>
+            <li><strong>${fmt(bus.in_taipei_count || 0)} 處台北公車站牌</strong>：涵蓋全部 12 行政區（${fmt(bus.unique_stop_names || 0)} 個不重複站名；其中 ${bus.border_snapped_count || 0} 處邊界站牌採 50m 最近鄰歸戶），與 500m 門市數相關係數 r = <strong>${busSummary.bus_500m_vs_cvs500m_pearson_r != null ? busSummary.bus_500m_vs_cvs500m_pearson_r.toFixed(3) : "--"}</strong>，有效補強非捷運廊帶之大眾運輸可及性。</li>
             ${rentOutlierHtml}
             <li><strong>店面租金空間分佈限制</strong>：市內 272 筆樣本集中於中山（62）、大安（61）、內湖（41），<strong>南港區目前為 0 筆</strong>；各里參考租金採用鄰近 5 筆 k-NN IDW 推估，並於右側檢視器透明標示「高／中／低（鄰區推估）」信心等級。</li>
             ${excludedHtml}
@@ -686,6 +699,7 @@
         data.cvsPoints,
         data.schoolsPoints,
         data.rentPoints,
+        data.busPoints,
         {
           getState: () => state,
           onSelectLi: (key) => {

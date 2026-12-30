@@ -70,10 +70,11 @@ def build_mrt_catchment_features(
     cvs: pd.DataFrame,
     schools: pd.DataFrame,
     rent_valid: pd.DataFrame,
+    bus_valid: pd.DataFrame,
     li_demo: pd.DataFrame,
     li_gdf_3826: gpd.GeoDataFrame | None = None,
 ) -> pd.DataFrame:
-    """Compute 300m/500m/800m union exit buffers + schools & rent for each of the 73 MRT stations."""
+    """Compute 300m/500m/800m union exit buffers + schools, rent & bus stops for each of the 73 MRT stations."""
     cvs_valid = cvs[cvs["has_coord"]].copy().reset_index(drop=True)
     cvs_gdf = gpd.GeoDataFrame(
         cvs_valid,
@@ -83,6 +84,11 @@ def build_mrt_catchment_features(
     schools_gdf = gpd.GeoDataFrame(
         schools.copy(),
         geometry=[Point(xy) for xy in zip(schools["x_3826"], schools["y_3826"])],
+        crs="EPSG:3826",
+    )
+    bus_gdf = gpd.GeoDataFrame(
+        bus_valid.copy(),
+        geometry=[Point(xy) for xy in zip(bus_valid["x_3826"], bus_valid["y_3826"])],
         crs="EPSG:3826",
     )
     exits_gdf = gpd.GeoDataFrame(
@@ -140,6 +146,7 @@ def build_mrt_catchment_features(
         in_500 = cvs_gdf[cvs_gdf.geometry.within(buf_500)]
         in_800 = cvs_gdf[cvs_gdf.geometry.within(buf_800)]
         schools_in_500 = schools_gdf[schools_gdf.geometry.within(buf_500)]
+        bus_in_500 = bus_gdf[bus_gdf.geometry.within(buf_500)]
 
         buf_500_area_km2 = float(buf_500.area / 1e6)
         brand_counts_500 = {b: int((in_500["brand"] == b).sum()) for b in brands}
@@ -200,6 +207,7 @@ def build_mrt_catchment_features(
                 "mrt_neighbors_1500m": mrt_neighbors_1500m,
                 "buf_500_area_km2": round(buf_500_area_km2, 4),
                 "school_count_500m": int(len(schools_in_500)),
+                "bus_stop_count_500m": int(len(bus_in_500)),
                 "rent_tx_count": int(st.get("rent_tx_count", 0)),
                 "avg_rent_ping": round(float(direct_avg_rent), 1) if not np.isnan(direct_avg_rent) else np.nan,
                 "median_rent_ping": round(float(direct_med_rent), 1) if not np.isnan(direct_med_rent) else np.nan,
@@ -252,10 +260,11 @@ def build_li_polygon_features(
     cvs: pd.DataFrame,
     schools: pd.DataFrame,
     rent_valid: pd.DataFrame,
+    bus_valid: pd.DataFrame,
     mrt: pd.DataFrame,
     exits: pd.DataFrame,
 ) -> tuple[gpd.GeoDataFrame, pd.DataFrame, list[dict]]:
-    """Run exact point-in-polygon join, 500m walking-catchment, school proximity & IDW rent for all 456 lis."""
+    """Run exact point-in-polygon join, 500m walking-catchment, school, bus & IDW rent for all 456 lis."""
     gdf = gpd.read_file(poly_path)
     if gdf.crs is None:
         minx = gdf.total_bounds[0]
@@ -325,6 +334,13 @@ def build_li_polygon_features(
         .reset_index()
     )
 
+    # Aggregate in-li bus stop counts
+    bus_agg = (
+        bus_valid.groupby("li_key")
+        .agg(bus_stop_count=("stop_id", "count"))
+        .reset_index()
+    )
+
     # Vectorized centroid distance calculations
     centroids_3826 = gdf_3826.geometry.centroid
     centroids_4326 = centroids_3826.to_crs("EPSG:4326")
@@ -336,6 +352,7 @@ def build_li_polygon_features(
     cvs_suspect = cvs_in_taipei["is_road_centroid_suspect"].astype(float).values
 
     schools_xy = schools[["x_3826", "y_3826"]].values
+    bus_xy = bus_valid[["x_3826", "y_3826"]].values
     rent_xy = rent_valid[["x_3826", "y_3826"]].values
     rent_vals = rent_valid["rent_per_ping"].values.astype(float)
 
@@ -348,6 +365,7 @@ def build_li_polygon_features(
 
     d_cvs = np.sqrt(((cxy[:, None, :] - cvs_xy[None, :, :]) ** 2).sum(axis=-1))
     d_schools = np.sqrt(((cxy[:, None, :] - schools_xy[None, :, :]) ** 2).sum(axis=-1))
+    d_bus = np.sqrt(((cxy[:, None, :] - bus_xy[None, :, :]) ** 2).sum(axis=-1))
     d_li = np.sqrt(((cxy[:, None, :] - cxy[None, :, :]) ** 2).sum(axis=-1))
     d_exits = np.sqrt(((cxy[:, None, :] - exits_xy[None, :, :]) ** 2).sum(axis=-1))
     d_mrt = np.sqrt(((cxy[:, None, :] - mrt_xy[None, :, :]) ** 2).sum(axis=-1))
@@ -370,6 +388,8 @@ def build_li_polygon_features(
 
     school_count_500m = (d_schools <= 500.0).sum(axis=1)
     nearest_school_m = d_schools.min(axis=1)
+    bus_stop_count_500m = (d_bus <= 500.0).sum(axis=1)
+    nearest_bus_m = d_bus.min(axis=1)
 
     pop_500m = (in_500_li * pop_arr[None, :]).sum(axis=1)
     core_pop_500m = (in_500_li * core_arr[None, :]).sum(axis=1)
@@ -403,6 +423,9 @@ def build_li_polygon_features(
                 "school_count_500m": int(school_count_500m[i]),
                 "nearest_school_dist_m": round(float(nearest_school_m[i]), 1),
                 "log_nearest_school_dist": round(float(np.log1p(nearest_school_m[i])), 5),
+                "bus_stop_count_500m": int(bus_stop_count_500m[i]),
+                "nearest_bus_dist_m": round(float(nearest_bus_m[i]), 1),
+                "log_nearest_bus_dist": round(float(np.log1p(nearest_bus_m[i])), 5),
                 "est_rent_per_ping": round(float(est_rent_arr[i]), 1),
                 "log_est_rent_per_ping": round(float(np.log1p(est_rent_arr[i])), 5),
                 "rent_tx_count_800m": r_cnt,
@@ -427,9 +450,10 @@ def build_li_polygon_features(
         gdf_3826.drop(columns=["geometry"])
         .merge(cvs_agg, on="li_key", how="left")
         .merge(school_agg, on="li_key", how="left")
+        .merge(bus_agg, on="li_key", how="left")
         .merge(access_df, on="li_key", how="left")
     )
-    for col in ["cvs_count", "cvs_711", "cvs_family", "cvs_hilife", "cvs_other", "school_count"]:
+    for col in ["cvs_count", "cvs_711", "cvs_family", "cvs_hilife", "cvs_other", "school_count", "bus_stop_count"]:
         li_feat[col] = li_feat[col].fillna(0).astype(int)
     li_feat["suspect_coord_ratio"] = li_feat["suspect_coord_ratio"].fillna(0.0).round(4)
     li_feat["cvs_density_per_km2"] = (li_feat["cvs_count"] / li_feat["area_km2"].replace(0, np.nan)).round(2)
@@ -449,6 +473,8 @@ def main() -> None:
     exits = pd.read_csv(CLEAN_DIR / "mrt_exits_clean.csv")
     cvs = pd.read_csv(CLEAN_DIR / "cvs_stores_clean.csv")
     schools = pd.read_csv(CLEAN_DIR / "schools_clean.csv")
+    bus_stops = pd.read_csv(CLEAN_DIR / "bus_stops_clean.csv")
+    bus_valid = bus_stops[bus_stops["in_taipei_polygon"] == True].copy().reset_index(drop=True)
     rent = pd.read_csv(CLEAN_DIR / "commercial_rent_clean.csv")
     rent_valid = rent[rent["in_taipei_polygon"] == True].copy().reset_index(drop=True)
     rent_outliers = [
@@ -472,18 +498,21 @@ def main() -> None:
     if poly_path is not None:
         print(f"[03_spatial_features] Detected Taipei li boundary file: {poly_path}")
         li_gdf_3826, li_feat, unmatched_outliers = build_li_polygon_features(
-            poly_path, li_demo, cvs, schools, rent_valid, mrt, exits
+            poly_path, li_demo, cvs, schools, rent_valid, bus_valid, mrt, exits
         )
         li_mode_active = True
         print(
             f"  - Full 456-li spatial features saved: {len(li_feat)} lis "
             f"(matched CVS: {li_feat['cvs_count'].sum()}, outliers: {len(unmatched_outliers)}, "
-            f"matched schools: {li_feat['school_count'].sum()}, valid rent pts: {len(rent_valid)})"
+            f"matched schools: {li_feat['school_count'].sum()}, "
+            f"matched bus stops: {li_feat['bus_stop_count'].sum()}, valid rent pts: {len(rent_valid)})"
         )
     else:
         print("[03_spatial_features] No Taipei li boundary polygon file detected.")
 
-    mrt_feat = build_mrt_catchment_features(mrt, exits, cvs, schools, rent_valid, li_demo, li_gdf_3826=li_gdf_3826)
+    mrt_feat = build_mrt_catchment_features(
+        mrt, exits, cvs, schools, rent_valid, bus_valid, li_demo, li_gdf_3826=li_gdf_3826
+    )
     print(f"  - MRT catchment features saved: {len(mrt_feat)} stations")
     print(
         f"    500m CVS count stats: min={mrt_feat['cvs_count_500m'].min()}, "
@@ -498,6 +527,7 @@ def main() -> None:
         "mrt_stations_processed": int(len(mrt_feat)),
         "li_demographics_count": int(len(li_demo)),
         "schools_count": int(len(schools)),
+        "bus_stops_count": int(len(bus_valid)),
         "valid_rent_count": int(len(rent_valid)),
         "unmatched_cvs_outliers": unmatched_outliers,
         "unmatched_rent_outliers": rent_outliers,

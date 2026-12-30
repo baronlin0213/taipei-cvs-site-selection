@@ -230,5 +230,37 @@
     "rent_per_ping_mean": 2774.6,
     "rent_per_ping_min": 522.3,
     "rent_per_ping_max": 13530.6
+  },
+  "bus_stops": {
+    "raw_rows": 3407,
+    "cleaned_rows": 3407,
+    "in_taipei_count": 3407,
+    "border_snapped_count": 1,
+    "border_snapped_examples": [
+      {
+        "stop_id": 5002,
+        "stop_name": "富德里",
+        "district": "文山區",
+        "li_name": "萬興里"
+      }
+    ],
+    "outside_taipei_count": 0,
+    "unique_stop_names": 1811,
+    "unique_coords": 3396,
+    "district_counts": {
+      "中山區": 289,
+      "中正區": 224,
+      "信義區": 208,
+      "內湖區": 317,
+      "北投區": 463,
+      "南港區": 224,
+      "士林區": 610,
+      "大同區": 132,
+      "大安區": 254,
+      "文山區": 379,
+      "松山區": 158,
+      "萬華區": 149
+    },
+    "note": "含台北市公車站牌點位（BSM_BUSSTO/BSM_CHINES），與里界誤差 <=50m 之邊界站牌採最近鄰歸戶。"
   }
 }

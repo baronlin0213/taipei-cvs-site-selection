@@ -27,7 +27,7 @@
     <div class="loading-card">
       <div class="spinner" aria-hidden="true"></div>
       <h2 id="loading-title">正在載入台北市 456 里空間與模型資料…</h2>
-      <p id="loading-desc">包含里界多邊形、73 座捷運站、1,700 筆精準門市、283 所學校、272 筆店面租金與 6 模型評估結果</p>
+      <p id="loading-desc">包含里界多邊形、73 座捷運站、3,407 處公車站牌、1,700 筆精準門市、283 所學校、272 筆店面租金與 6 模型評估結果</p>
       <div id="loading-error" class="loading-error hidden"></div>
     </div>
   </div>
@@ -92,6 +92,7 @@
               <option value="gap">ML 市場缺口殘差 (預測 − 實際)</option>
               <option value="rent">估算商業店面租金 (元 / 坪)</option>
               <option value="schools">500m 各級學校數</option>
+              <option value="bus">500m 公車站牌數</option>
               <option value="cluster">K-Means 客群分群 (k=4)</option>
               <option value="cvs_density">500m 步行範圍競品門市數</option>
               <option value="pop_density">里人口密度 (人 / km²)</option>
@@ -151,6 +152,10 @@
                 <input type="checkbox" id="toggle-rent" />
                 <span>顯示 272 筆商業店面租金實價點位</span>
               </label>
+              <label class="checkbox-row">
+                <input type="checkbox" id="toggle-bus" />
+                <span>顯示 3,407 處台北公車站牌點位</span>
+              </label>
             </div>
           </div>
 
@@ -173,7 +178,7 @@
           <div id="map-legend" class="map-legend"></div>
 
           <div class="map-footnote">
-            ※ 地圖底圖：內政部國土測繪中心臺灣通用電子地圖（右上角可切換彩色/OSM底圖）；456 里界線：臺北市政府民政局。新版超商座標已達 100% 精準門牌定位（0% 路中心重疊）；各里店面租金採鄰近 5 筆實價樣本 IDW 推估（南港區暫無本地樣本）。
+            ※ 地圖底圖：內政部國土測繪中心臺灣通用電子地圖（右上角可切換彩色/OSM底圖）；456 里界線：臺北市政府民政局。已整合 3,407 處台北公車站牌與 6 項訓練集鎖定 CRITIC 權重；新版超商座標達 100% 精準門牌定位（0% 路中心重疊）；各里店面租金採鄰近 5 筆實價樣本 IDW 推估（南港區暫無本地樣本）。
           </div>
         </div>
 
@@ -196,7 +201,7 @@
             <div id="selected-li-metrics" class="mini-metrics-grid"></div>
 
             <div class="radar-wrap">
-              <div class="radar-title">五大選址準則分數 (0–100，訓練集標準化)</div>
+              <div class="radar-title">六大選址準則分數 (0–100，訓練集標準化)</div>
               <div class="chart-box chart-box-radar">
                 <canvas id="selected-li-radar"></canvas>
               </div>
@@ -540,7 +545,7 @@
           <div class="chart-card-head">
             <div>
               <h3 class="chart-title">12 行政區超商品牌分佈</h3>
-              <p class="chart-sub">清理與 5-NN 補值後之 1,701 家門市品牌結構</p>
+              <p class="chart-sub">清理與精準定位後之 1,700 家門市品牌結構</p>
             </div>
           </div>
           <div class="chart-box chart-box-lg">

@@ -60,6 +60,15 @@
     return "#f8fafc";
   }
 
+  function getBusColor(busCount500m) {
+    if (busCount500m >= 32) return "#0c4a6e";
+    if (busCount500m >= 25) return "#0369a1";
+    if (busCount500m >= 18) return "#0284c7";
+    if (busCount500m >= 12) return "#38bdf8";
+    if (busCount500m >= 6) return "#bae6fd";
+    return "#f1f5f9";
+  }
+
   function getClusterColor(clusterId) {
     return CLUSTER_COLORS[clusterId] || "#64748b";
   }
@@ -116,6 +125,9 @@
       "market_gap_residual",
       "school_count",
       "school_count_500m",
+      "bus_stop_count",
+      "bus_stop_count_500m",
+      "nearest_bus_dist_m",
       "est_rent_per_ping",
       "rent_tx_count_800m",
       "rent_data_confidence",
@@ -125,6 +137,7 @@
       "cluster_label",
       "norm_pop_demand",
       "norm_mrt_access",
+      "norm_bus_access",
       "norm_school_access",
       "norm_competition_inverse",
       "norm_rent_friendly",
@@ -146,6 +159,9 @@
       "市場缺口殘差",
       "里內學校數",
       "500m學校數",
+      "里內公車站數",
+      "500m公車站牌數",
+      "最近公車站距(m)",
       "估算店面租金(元/坪)",
       "800m租賃交易量",
       "租金推估信心",
@@ -155,6 +171,7 @@
       "客群類型",
       "標準化_人口需求",
       "標準化_捷運可及性",
+      "標準化_公車路網",
       "標準化_學區客源",
       "標準化_避開競品",
       "標準化_租金友善度",
@@ -187,6 +204,7 @@
     getGapColor,
     getRentColor,
     getSchoolColor,
+    getBusColor,
     getClusterColor,
     getCvsDensityColor,
     getPopDensityColor,

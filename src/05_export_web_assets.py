@@ -153,6 +153,29 @@ def export_rent_points() -> int:
     return len(points)
 
 
+def export_bus_stops_points() -> int:
+    df = pd.read_csv(CLEANED_DIR / "bus_stops_clean.csv", encoding="utf-8-sig")
+    df = df[df["in_taipei_polygon"] == True].copy()
+    points: list[list[Any]] = []
+
+    for _, row in df.iterrows():
+        points.append([
+            round(float(row["lon"]), 6),
+            round(float(row["lat"]), 6),
+            int(row["stop_id"]),
+            str(row["district"]),
+            str(row["stop_name"]),
+        ])
+
+    payload = {
+        "schema": ["lon", "lat", "stop_id", "district", "name"],
+        "count": len(points),
+        "points": points,
+    }
+    write_strict_json(WEB_DATA_DIR / "bus_stops_points.json", payload, indent=None)
+    return len(points)
+
+
 def main() -> None:
     WEB_DATA_DIR.mkdir(parents=True, exist_ok=True)
     print("=" * 68)
@@ -183,12 +206,7 @@ def main() -> None:
             "previous_suspect_pct": 69.27,
             "previous_outliers": 1,
         },
-        "excluded_datasets": [
-            {
-                "name": "公車站牌資料",
-                "reason": "依專題團隊決策暫不納入，改以台北捷運 73 站與 278 處出入口作為主要大眾運輸可及性指標。",
-            },
-        ],
+        "excluded_datasets": [],
     }
     write_strict_json(WEB_DATA_DIR / "data_quality_audit.json", merged_audit, indent=2)
     print(f"  -> {'data_quality_audit.json':30s} ({(WEB_DATA_DIR / 'data_quality_audit.json').stat().st_size / 1024:7.1f} KB)")
@@ -201,6 +219,9 @@ def main() -> None:
 
     n_rent = export_rent_points()
     print(f"  -> {'commercial_rent_points.json':30s} ({(WEB_DATA_DIR / 'commercial_rent_points.json').stat().st_size / 1024:7.1f} KB, {n_rent} rent pts)")
+
+    n_bus = export_bus_stops_points()
+    print(f"  -> {'bus_stops_points.json':30s} ({(WEB_DATA_DIR / 'bus_stops_points.json').stat().st_size / 1024:7.1f} KB, {n_bus} bus stops)")
     print("[05] Done.")
 
 

@@ -397,6 +397,9 @@ def main() -> None:
     mrt = pd.read_csv(CLEAN_DIR / "mrt_stations.csv")
     mrt_feat = pd.read_csv(PROC_DIR / "mrt_catchment_features.csv")
     schools = pd.read_csv(CLEAN_DIR / "schools_clean.csv")
+    bus_stops = pd.read_csv(CLEAN_DIR / "bus_stops_clean.csv")
+    bus_valid = bus_stops[bus_stops["in_taipei_polygon"] == True].copy()
+    li_feat_path = PROC_DIR / "li_spatial_features.csv"
     rent = pd.read_csv(CLEAN_DIR / "commercial_rent_clean.csv")
     rent_valid = rent[rent["in_taipei_polygon"] == True].copy()
     all_districts = sorted(li_demo["行政區"].unique().tolist())
@@ -423,6 +426,19 @@ def main() -> None:
     }
     summary["school_type_counts"] = {k: int(v) for k, v in schools["school_type"].value_counts().items()}
     summary["district_rent_summary"] = district_rent_summary
+
+    bus_r = None
+    if li_feat_path.exists():
+        li_feat = pd.read_csv(li_feat_path)
+        if "bus_stop_count_500m" in li_feat.columns and "cvs_count_500m" in li_feat.columns:
+            bus_r = round(float(li_feat["bus_stop_count_500m"].corr(li_feat["cvs_count_500m"])), 4)
+    bus_dist_vc = bus_valid["district"].value_counts().to_dict()
+    summary["bus_stops_summary"] = {
+        "total_stops": int(len(bus_valid)),
+        "unique_names": int(bus_valid["stop_name"].nunique()),
+        "district_counts": {k: int(v) for k, v in sorted(bus_dist_vc.items(), key=lambda x: x[1], reverse=True)},
+        "bus_500m_vs_cvs500m_pearson_r": bus_r,
+    }
 
     out_json = WEB_DIR / "eda_summary.json"
     with open(out_json, "w", encoding="utf-8") as f:
