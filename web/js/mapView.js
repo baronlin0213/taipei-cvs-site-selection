@@ -104,7 +104,7 @@
             `綜合評分：<b>${formatNumber(row.site_score, 2)}</b>（第 ${row.site_rank} 名）`,
             `500m門市：${row.cvs_count_500m}｜預測：${formatNumber(row.predicted_cvs_500m, 1)}（缺口 ${gapSign}${formatNumber(row.market_gap_residual, 1)}）`,
             `500m公車：${row.bus_stop_count_500m} 處｜500m學校：${row.school_count_500m} 所`,
-            `店面租金：${formatNumber(row.est_rent_per_ping, 0)} 元/坪（${row.is_rent_imputed ? "ML補值" : `實價n=${row.li_rent_count}`}）`,
+            `店面租金：${formatNumber(row.est_rent_per_ping, 0)} 元/坪（${row.is_rent_imputed ? "EB+ML補值" : `EB平滑 n=${row.li_rent_count}・自體${Math.round((row.rent_eb_self_weight || 0) * 100)}%`}）`,
             `客群：${escapeHtml(row.cluster_label)}｜最近捷運：${escapeHtml(row.nearest_mrt_station)}`,
           ].join("<br/>");
           layer.bindTooltip(html, { className: "li-tooltip", sticky: true, direction: "top" }).openTooltip();

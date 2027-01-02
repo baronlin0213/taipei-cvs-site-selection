@@ -1063,6 +1063,9 @@ def run_li_mcda_scoring(
                 "nearest_bus_dist_m": round(float(r["nearest_bus_dist_m"]), 1),
                 "est_rent_per_ping": round(float(r["est_rent_per_ping"]), 1),
                 "li_rent_count": int(r["li_rent_count"]) if "li_rent_count" in r and pd.notna(r["li_rent_count"]) else 0,
+                "li_rent_median": round(float(r["li_rent_median"]), 1) if "li_rent_median" in r and pd.notna(r["li_rent_median"]) else None,
+                "rent_dist_med": round(float(r["rent_dist_med"]), 1) if "rent_dist_med" in r and pd.notna(r["rent_dist_med"]) else None,
+                "rent_eb_self_weight": round(float(r["rent_eb_self_weight"]), 4) if "rent_eb_self_weight" in r and pd.notna(r["rent_eb_self_weight"]) else 0.0,
                 "is_rent_imputed": bool(r["is_rent_imputed"]) if "is_rent_imputed" in r and pd.notna(r["is_rent_imputed"]) else True,
                 "rent_tx_count_800m": int(r["rent_tx_count_800m"]),
                 "nearest_rent_dist_m": round(float(r["nearest_rent_dist_m"]), 1),
@@ -1098,7 +1101,7 @@ def run_li_mcda_scoring(
         "modes": {
             "with_rent": {
                 "label": "含租金權重（6 大準則）",
-                "description": "納入 135 里實價直觀＋321 里無洩漏 Ridge+RF 補值與租賃活絡度（20 項 ML 特徵）",
+                "description": "納入經驗貝氏平滑 (EB, m=3) 租金與無洩漏 Ridge+RF 缺值補值（20 項 ML 特徵）",
                 "learned_weights": lw_with_rent,
                 "top_10": top10_with_rent,
             },
@@ -1176,7 +1179,8 @@ def main() -> None:
                 "pop_500m", "core_pop_500m", "cvs_count", "cvs_count_500m", "cvs_711_500m", "cvs_family_500m",
                 "cvs_hilife_500m", "suspect_coord_ratio_500m", "school_count", "school_count_500m",
                 "nearest_school_dist_m", "bus_stop_count", "bus_stop_count_500m", "nearest_bus_dist_m",
-                "est_rent_per_ping", "li_rent_count", "is_rent_imputed", "rent_tx_count_800m", "nearest_rent_dist_m",
+                "est_rent_per_ping", "li_rent_count", "li_rent_median", "rent_dist_med", "rent_eb_self_weight",
+                "is_rent_imputed", "rent_tx_count_800m", "nearest_rent_dist_m",
                 "rent_data_confidence", "nearest_mrt_station", "nearest_mrt_exit_dist_m",
                 "nearest_mrt_growth_pct", "mrt_exits_within_500m", "mrt_ridership_within_800m",
                 "mrt_idw_accessibility", "predicted_cvs_500m", "market_gap_residual", "market_gap_zscore",

@@ -392,8 +392,12 @@
     if (row.is_rent_imputed) {
       qualEl.textContent =
         row.rent_tx_count_800m === 0
-          ? `ℹ 本里與 800m 內無直接店面實價樣本，租金採「無目標洩漏 Ridge+RF 對數集成模型」跨區補值。`
-          : `ℹ 本里內無直接店面實價樣本（800m 內有 ${row.rent_tx_count_800m} 筆），租金採「無目標洩漏 Ridge+RF 對數集成模型」補值。`;
+          ? `ℹ 本里與 800m 內無直接店面實價樣本，租金採「EB+ML（Ridge+RF）無目標洩漏模型」跨區補值（行政區基準：${fmt(row.rent_dist_med, 0)} 元/坪）。`
+          : `ℹ 本里內無直接店面實價樣本（800m 內有 ${row.rent_tx_count_800m} 筆），租金採「EB+ML（Ridge+RF）無目標洩漏模型」補值。`;
+      qualEl.classList.remove("hidden");
+    } else if (row.li_rent_median != null) {
+      const selfPct = Math.round((row.rent_eb_self_weight || 0) * 100);
+      qualEl.textContent = `ℹ 經驗貝氏平滑 (m=3)：里內原始實價中位數 ${fmt(row.li_rent_median, 0)} 元/坪（n=${row.li_rent_count}，自體權重 ${selfPct}%）與行政區先驗 ${fmt(row.rent_dist_med, 0)} 元/坪平滑為 ${fmt(row.est_rent_per_ping, 0)} 元/坪。`;
       qualEl.classList.remove("hidden");
     } else {
       qualEl.classList.add("hidden");
@@ -755,7 +759,7 @@
       .join("");
 
     const rentUpgradeHtml = rentUpgrade
-      ? `<li><strong>租金補值模型升級（消除目標洩漏）</strong>：保留 <strong>${rentUpgrade.observed_lis} 個里</strong>之里內實價中位數直觀值；其餘 <strong>${rentUpgrade.imputed_lis} 個缺值里</strong>由舊版純空間 IDW（LOO R² = ${rentUpgrade.legacy_idw_loo_r2.toFixed(3)}, MedAE ${fmt(rentUpgrade.legacy_idw_loo_medae, 0)} 元/坪, MAPE ${rentUpgrade.legacy_idw_loo_mape_pct}%）升級為<strong>無超商特徵之 60% Ridge + 40% RF 對數集成補值</strong>（5-Fold CV log-R² = <strong>+${rentUpgrade.ml_imputer_cv_log_r2.toFixed(3)}</strong>, MedAE 降至 <strong>${fmt(rentUpgrade.ml_imputer_cv_medae, 0)} 元/坪</strong>, MAPE 降至 <strong>${rentUpgrade.ml_imputer_cv_mape_pct}%</strong>），既大幅降低南港區與偏遠里誤差，也避免目標洩漏。</li>`
+      ? `<li><strong>經驗貝氏平滑（Empirical Bayes Smoothing, m=${rentUpgrade.eb_m}）＋ 無洩漏 ML 補值</strong>：針對 <strong>${rentUpgrade.observed_lis} 個有交易里</strong>（其中 <strong>${rentUpgrade.small_sample_1_2_lis} 里</strong>僅 1–2 筆樣本），依公式 <code>rent_eb = (n_tx × rent_vil_med + m × rent_dist_med) / (n_tx + m)</code>（變異數比值法 MoM 估計 m̂=${rentUpgrade.eb_mom_m_raw}，取 m=${rentUpgrade.eb_m}）平滑小樣本極端值；272 筆實價 LOO 驗證由原始中位數（R²=${rentUpgrade.raw_median_loo_r2.toFixed(3)}, MedAE ${fmt(rentUpgrade.raw_median_loo_medae, 0)}, MAPE ${rentUpgrade.raw_median_loo_mape_pct}%）提升至 <strong>R²=+${rentUpgrade.eb_loo_r2.toFixed(3)}, MedAE ${fmt(rentUpgrade.eb_loo_medae, 0)} 元/坪, MAPE ${rentUpgrade.eb_loo_mape_pct}%</strong>。其餘 <strong>${rentUpgrade.imputed_lis} 個無交易里</strong>再以無超商特徵之 60% Ridge + 40% RF 對數模型學習平滑目標補值（5-Fold CV log-R²=<strong>+${rentUpgrade.ml_imputer_cv_log_r2.toFixed(3)}</strong>, MedAE <strong>${fmt(rentUpgrade.ml_imputer_cv_medae, 0)} 元/坪</strong>, MAPE <strong>${rentUpgrade.ml_imputer_cv_mape_pct}%</strong>）。</li>`
       : `<li><strong>店面租金空間分佈限制</strong>：市內 272 筆樣本集中於中山（62）、大安（61）、內湖（41），<strong>南港區目前為 0 筆</strong>。</li>`;
 
     govEl.innerHTML = `
